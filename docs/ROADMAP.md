@@ -12,3 +12,5 @@
 |7 Management and release|Validated engines|Vue dashboard, API, MCP, controlled code test, CI, signed and reviewed artifacts|
 
 A blocked hardware gate remains open while independent subfeatures are tested. See [status](STATUS.md).
+
+Stage 1 CPU baseline and loopback verified. Keep physical laptop and GPU gates separate.

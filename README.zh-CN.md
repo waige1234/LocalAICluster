@@ -5,3 +5,5 @@
 阶段 0 已核对主机开发链和手机 USB 授权。跨设备推理待验。参见[进度](docs/STATUS.md)、[架构](docs/ARCHITECTURE.md)、[测试](docs/TESTING.md)和[英文说明](README.md)。
 
 使用 Python 3.12 执行 `python -m unittest discover -s tests -v`。接入设备前请按[环境模板](docs/ENVIRONMENT.md)检查。私有配置和实测记录保留在 `.private/`。
+
+[Windows 构建与基准](docs/WINDOWS.md)已覆盖 CPU 与回环 RPC。运行完整测试前请先按该文档在虚拟环境安装依赖。

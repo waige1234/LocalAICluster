@@ -7,3 +7,13 @@ No runtime binaries, SDKs or model weights are included in this repository.
 - CUDA, Microsoft toolchains, Android SDK/NDK, HBuilderX and host inference services are external prerequisites where applicable. Use locally under vendor terms. No redistribution approval is implied.
 
 Review dependencies and bundled runtimes of each artifact before release. The project MIT grant applies to original code.
+
+### Python and web dependencies
+
+The exact Python environment is in requirements.txt. Installed package metadata was checked for each dependency. No Python wheels are bundled.
+
+- MIT family (preserve notices where required) — annotated-doc, annotated-types, anyio, attrs, cffi (MIT-0), FastAPI, h11, httpx-sse, jsonschema and its specifications, MCP Python SDK, Pydantic and its core and settings, PyJWT, referencing, rpds-py, typing-inspection and Vue 3.5.22.
+- BSD-3-Clause (preserve notices and non-endorsement terms) — Click, httpcore, httpx, idna, psutil, pycparser, python-dotenv, sse-starlette, Starlette and Uvicorn. Cryptography offers BSD-3-Clause or Apache-2.0.
+- Apache-2.0 — opentelemetry-api and python-multipart. Preserve applicable notices, attribution and license. PSF terms apply to pywin32 and typing_extensions.
+- Certifi is MPL-2.0. AsyncSSH uses EPL-2.0 or GPL-2.0-or-later. Keep them as separate upstream installs. Check corresponding source and notice obligations before redistributing them or modified files.
+- [Vue license](https://github.com/vuejs/core/blob/v3.5.22/LICENSE). Keep its copyright and permission notice with any runtime copy. See the dashboard lockfile for the exact dependency tree.

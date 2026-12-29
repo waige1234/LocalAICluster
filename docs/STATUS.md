@@ -7,3 +7,7 @@ Private inventory complete. A Windows CUDA test kernel compiled and returned the
 ## Next
 
 Stage 1 in progress. Verify pinned builds and local baseline first. Laptop SSH is unavailable. Limit testing to authorized endpoints. Stage 2 may proceed on USB. Stages 3–7 remain open. No release yet. Read the roadmap, tests, private inventory and Git status before resuming.
+
+## Stage 1 · Windows CPU path verified
+
+The [build guide](WINDOWS.md) covers both targets. Local, remote-only over loopback, default and manual split ran with a licensed test GGUF. The default CPU host placed all 31 reported layers on the RPC worker. The manual split placed 16 on the host and 15 on the worker. The CUDA build and actual laptop check remain open. On this non-NTFS workspace scope Git ownership trust to this single checked directory in the running process only.

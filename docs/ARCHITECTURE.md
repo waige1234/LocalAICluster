@@ -7,3 +7,5 @@ Target design. See STATUS for implemented scope.
 - Only a compatible pinned llama.cpp runtime may split one GGUF. Ollama and Strata are independent inference providers. Model metadata and measured links inform the scheduler. Tasks use bounded inputs and durable SQLite state.
 - FastAPI and stdio MCP share a restricted service layer. Vue and uni-app expose explicit actions. Model outputs confer no command permissions. No external tools are executed by inference providers.
 - benchmark collects load time, first output, throughput, placement evidence and resource samples. Detailed logs remain private.
+
+The Windows launcher sanitizes engine environment overrides, restricts fan-out to one peer and uses an ephemeral loopback HTTP API key. Test reports separate process readiness from streamed time to first content.

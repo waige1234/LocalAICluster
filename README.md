@@ -5,3 +5,5 @@ Experimental Windows and Android inference cluster. The goal is to compare indep
 **Milestone 0** · Host toolchain and authorized USB discovery verified. Multi-device inference is pending. See [status](docs/STATUS.md), [architecture](docs/ARCHITECTURE.md), [tests](docs/TESTING.md) and [中文](README.zh-CN.md).
 
 Start with Python 3.12 and run `python -m unittest discover -s tests -v`. Use the [environment checklist](docs/ENVIRONMENT.md) before provisioning a node. Keep runtime data under `.private/`.
+
+[Windows builds and benchmarks](docs/WINDOWS.md) now cover CPU and loopback RPC. Follow the dependency installation step before running the full test suite.
