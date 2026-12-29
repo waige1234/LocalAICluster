@@ -32,3 +32,7 @@ The 376-step CUDA build completed. Device enumeration reported one CUDA device. 
 |CPU + USB manual|16 / 15|2.38|189|41.7|23.0|0.84|
 
 Same sample, 3 runs per configuration. GPU and USB default reported model buffers of 42.56 and 56.35 MiB, with 49 remote graph events including setup. Phone high-water RSS 88228 KiB, thermal status 0. The answer check passed across placements. Generated continuations differed by backend. These short prompts are unsuitable for general speed forecasts. Layer count includes output placement. Remote-only refers to offloaded layers, with host orchestration and mapped input retained.
+
+### Stage 3 · Trusted network paths
+
+Run test_network.py and test_reverse.py via unittest discovery. Nine network checks and four invitation checks passed on Windows including an opt-in real Windows worker handshake. The launcher initially inherited an unsafe ACL. It now creates a new user-only temporary identity file. The opt-in case requires LAC_WINDOWS_LOOPBACK=1, an unused forwarding port and the private worker build. Keep it off during physical sessions.

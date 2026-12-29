@@ -9,3 +9,5 @@ Start with Python 3.12 and run `python -m unittest discover -s tests -v`. Use th
 [Windows builds and benchmarks](docs/WINDOWS.md) now cover CPU and loopback RPC. Follow the dependency installation step before running the full test suite.
 
 [Android USB](docs/ANDROID_USB.md) now supports ARM64 smoke tests. CUDA and phone CPU layer placement verified on one device. Local GPU won the small prompt test.
+
+[Network tools](docs/NETWORK.md) add paired SSH forwarding, a private Windows CPU worker invitation and bounded TCP measurement. WAN RPC is disabled.

@@ -9,3 +9,5 @@
 [Windows 构建与基准](docs/WINDOWS.md)已覆盖 CPU 与回环 RPC。运行完整测试前请先按该文档在虚拟环境安装依赖。
 
 [手机 USB 实测](docs/ANDROID_USB.md)已验证 ARM64 独立推理、主机 CUDA 和手机 CPU 分层计算。短提示样例中单卡最快。
+
+[网络接入](docs/NETWORK.md)支持显式配对、受限 SSH 和临时 Windows 节点包。公网联合推理禁用。

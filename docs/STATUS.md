@@ -15,3 +15,7 @@ The [build guide](WINDOWS.md) covers both targets. Local, remote-only over loopb
 ## Stages 1–2 · CUDA and USB
 
 Local CUDA, loopback and actual phone CPU participation passed. One phone only. Physical laptop, Wi-Fi, disconnect and recovery, sustained runs and mobile accelerators remain open.
+
+## Stage 3 · Trusted network paths
+
+Loopback tests cover both encrypted Windows worker handshake and rejection paths. Physical peer, loss and retransmission measurements, route classification, and recovery are separate gates.

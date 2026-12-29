@@ -11,3 +11,5 @@ Target design. See STATUS for implemented scope.
 The Windows launcher sanitizes engine environment overrides, restricts fan-out to one peer and uses an ephemeral loopback HTTP API key. Test reports separate process readiness from streamed time to first content.
 
 USB transport owns a single approved ADB mapping. A monitored phone shell worker enforces duration, thermal and memory preconditions. Only the host reads the GGUF during split runs.
+
+The transport layer pairs one UUID with multiple expiring links. Forwarding requires a trusted operator route. Reverse invitation grants one temporary forward only and refuses command sessions. WAN independent services need explicit activation.
