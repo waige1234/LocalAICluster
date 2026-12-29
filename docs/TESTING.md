@@ -48,3 +48,7 @@ Nine scheduler tests cover capacity, shared memory, compatibility, slow links, e
 ### Stage 6 · Engine adapters and controlled repair
 
 Nine HTTP and SQLite tests and five controlled tool tests passed. Two real CPU demo runs repaired a tiny temporary Python project with a schema-constrained operation, compiled it and verified four test cases. Native tool calls did not complete within the sample budget. Live Ollama and Strata were intentionally skipped.
+
+### Stages 3–4 · On-device foreground acceptance
+
+After user approval the test package installed and launched on Android 16. The user started the node. Android confirmed an ongoing foreground notification. Run python -m benchmark.app while the service is active. Three valid answers, CUDA 16 layers plus 15 on the app worker, 49 RPC graph dispatches, median 13.72 tok/s, startup 3.19 s. The service and forward were gone after about 90 seconds with ADB still connected. The initial rejected install was not bypassed. Five scoped mDNS tests passed including two local UDP exchanges.

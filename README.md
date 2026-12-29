@@ -17,3 +17,5 @@ Start with Python 3.12 and run `python -m unittest discover -s tests -v`. Use th
 [Placement](docs/NETWORK.md) uses measured link and device inputs. Power mode requires measured watts.
 
 [Queued engine jobs](docs/ENGINES.md) and a [controlled repair demo](docs/CONTROLLED.md) are available. Ollama and Strata have fixture coverage only.
+
+User-started Android foreground service verified with CUDA. [Scoped mDNS](docs/DISCOVERY.md) has loopback coverage.

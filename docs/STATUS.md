@@ -31,3 +31,7 @@ Advisory planner passed regression tests. Automatic dispatch from calibrated mul
 ## Stage 6 · Engine adapters and controlled repair
 
 Engine queue, cancellation and controlled sample repair verified. Native function calling on the sample failed. Other real backends require independent authorization.
+
+## Stages 3–4 · On-device foreground acceptance
+
+Native APK installation, visible service state, real computation and automatic stop verified. DCloud custom-base packaging, Wi-Fi and WAN interoperability, thermal stress and physical unplug recovery remain open.

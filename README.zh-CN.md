@@ -17,3 +17,5 @@
 [调度器](docs/NETWORK.md)可按实测输入给出单机或分层建议，功耗模式要求实测瓦数。
 
 [任务队列](docs/ENGINES.md)与[受控工具测试](docs/CONTROLLED.md)已验证。Ollama、Strata 仅做协议测试。
+
+原生 APK 在 Android 16 上完成用户启动、通知、分层计算和超时退出。[发现客户端](docs/DISCOVERY.md)只做了回环测试。
