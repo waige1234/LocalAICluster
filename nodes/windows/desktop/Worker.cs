@@ -79,7 +79,7 @@ namespace LocalAICluster {
         public Worker(string root,int threads,int memoryMiB) {
             if (!Environment.Is64BitProcess || !IsProcessorFeaturePresent(38))
                 throw new InvalidOperationException("需要支持 SSE4.2 的 Windows x64 电脑。");
-            if (threads<1 || threads>8 || memoryMiB<512 || memoryMiB>16384) throw new ArgumentException();
+            if (threads<1 || threads>Capacity.Cores || memoryMiB<512) throw new ArgumentException();
             Port=FreePort();
             try {
                 dir=Path.Combine(root,"run-"+Guid.NewGuid().ToString("N"));

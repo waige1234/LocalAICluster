@@ -20,10 +20,11 @@ ET.register_namespace("android", ANDROID[1:-1])
 
 def executable_manifest() -> bytes:
     root = ET.parse(NATIVE / "AndroidManifest.xml").getroot()
-    root.set(ANDROID + "versionCode", "1")
-    root.set(ANDROID + "versionName", "0.1.0-dev")
+    root.set("package", "org.localaicluster.worker.auto")
+    root.set(ANDROID + "versionCode", "2")
+    root.set(ANDROID + "versionName", "0.2.0-dev")
     application = root.find("application")
-    application.set(ANDROID + "label", "LocalAICluster")
+    application.set(ANDROID + "label", "LocalAICluster 自动版")
     application.set(ANDROID + "allowBackup", "false")
     activity = application.find("activity")
     activity.set(ANDROID + "exported", "true")
@@ -59,7 +60,7 @@ def build(sdk: Path, jdk: Path, gradle: Path, work: Path) -> None:
     cmake = sdk / "cmake/4.1.1/bin"
     ndk = sdk / "ndk/27.2.12479018"
     tools = sdk / "build-tools/35.0.1"
-    android = sdk / "platforms/android-35/android.jar"
+    android = sdk / "platforms/android-36/android.jar"
     stdlib = gradle / "lib/kotlin-stdlib-1.9.22.jar"
     java = jdk / "bin/java.exe"
     output = PRIVATE / "android-client"
@@ -81,7 +82,7 @@ def build(sdk: Path, jdk: Path, gradle: Path, work: Path) -> None:
     run(java, "-cp", gradle / "lib/*", "org.jetbrains.kotlin.cli.jvm.K2JVMCompiler",
         "-no-stdlib", "-no-reflect", "-jvm-target", "1.8",
         "-classpath", os.pathsep.join(map(str, (android, stdlib))),
-        "-d", "classes.jar", NATIVE / "NodeService.kt", NATIVE / "NodeActivity.kt")
+        "-d", "classes.jar", NATIVE / "Budget.kt", NATIVE / "NodeService.kt", NATIVE / "NodeActivity.kt")
 
     def include_worker(archive: zipfile.ZipFile, folder: str) -> None:
         archive.write(work / libname, f"{folder}/arm64-v8a/{libname}")

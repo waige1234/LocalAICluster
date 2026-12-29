@@ -15,7 +15,7 @@ def verify():
             raise ValueError("Unexpected test model")
     phone = UsbTransport.discover()
     for _ in range(75):
-        state = phone._run("shell", "dumpsys", "activity", "services", "org.localaicluster.worker")
+        state = phone._run("shell", "dumpsys", "activity", "services", "org.localaicluster.worker.auto")
         if "isForeground=true" in state and "NodeService" in state:
             break
         time.sleep(2)

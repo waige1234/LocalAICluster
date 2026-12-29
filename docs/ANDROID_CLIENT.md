@@ -4,7 +4,7 @@ Two local build outputs share a single Kotlin activity and service. The **native
 
 ## Build offline on Windows
 
-Start with the [ARM64 build](ANDROID_USB.md) to produce the pinned static ggml CPU and RPC libraries. Supply the installed Android SDK, JDK 17, unpacked Gradle 8.7 and HBuilderX roots in your **current shell**. Gradle's Kotlin compiler and stdlib 1.9.22 are used directly, avoiding plugin downloads. The SDK needs Android platform 35, Build Tools 35.0.1, NDK 27.2.12479018 and CMake 4.1.1.
+Start with the [ARM64 build](ANDROID_USB.md) to produce the pinned static ggml CPU and RPC libraries. Supply the installed Android SDK, JDK 17, unpacked Gradle 8.7 and HBuilderX roots in your **current shell**. Gradle's Kotlin compiler and stdlib 1.9.22 are used directly, avoiding plugin downloads. The SDK needs Android platform 36 (target 35, minimum 29), Build Tools 35.0.1, NDK 27.2.12479018 and CMake 4.1.1.
 
 ```powershell
 python apps/android_client/build.py --sdk $env:ANDROID_HOME --jdk $env:JAVA_HOME --gradle $env:GRADLE_HOME
@@ -18,7 +18,13 @@ Outputs stay in `.private/android-client/`. The installer `lac-test.apk` targets
 
 ## Runtime boundaries
 
-On a trusted device, connect USB power and authorize the workstation for debugging. Open the activity, select 1–4 CPU threads and a 256–1024 MiB soft process memory budget. Grant notification permission if prompted, then tap Start again. The app requires visible notifications. Use Stop in the activity or notification. The service is private, does not restart automatically and runs in its own process so stopping it can end the blocking RPC server without exiting the UI. Android 14+ uses the [specialUse foreground service declaration](https://developer.android.com/develop/background-work/services/fgs/service-types#special-use), subject to separate review before store distribution.
+On a trusted device, connect USB power and authorize the workstation for debugging. Open **LocalAICluster 自动版**. The standalone APK uses the separate application ID `org.localaicluster.worker.auto` and a fresh per-build test signature. Keep the earlier app if needed, but only start one worker at a time. Separate builds signed with different temporary keys cannot update an existing installation in place.
+
+Automatic allocation is on by default. The activity displays the app-visible CPU count, available and total memory and thermal state every second. Android 16 and later can provide [CPU headroom](https://developer.android.com/reference/android/os/health/SystemHealthManager#getCpuHeadroom(android.os.CpuHeadroomParams)). Respect the minimum polling interval. When unavailable, show that fact and estimate three quarters of the visible processors. Reserve at least one processor on multicore devices, with a minimum of one worker thread. Power saving or light thermal pressure limits the maximum to half the visible processors. Moderate heat blocks operation.
+
+Reserve the largest of 1024 MiB, one eighth of total RAM and the system low-memory threshold plus 512 MiB. Round the remaining available memory down to 128 MiB steps. Block launch below 256 MiB. Clear automatic mode to choose values manually. The service rechecks limits at launch. The notification and running controls reflect accepted settings, which stay fixed for that session. PSS monitoring is a soft stop threshold. This policy only sizes the CPU worker.
+
+Before starting, check power and notification settings. Grant notification permission if prompted, then tap Start again. The app requires visible notifications. Use Stop in the activity or notification. The service is private, does not restart automatically and runs in its own process so stopping it can end the blocking RPC server without exiting the UI. Android 14+ uses the [specialUse foreground service declaration](https://developer.android.com/develop/background-work/services/fgs/service-types#special-use), subject to separate review before store distribution.
 
 The worker listens on loopback port 50052 for one trusted USB test. Use an explicitly selected ADB transport and a scalar layer split with a single RPC worker. The JNI worker sets the upstream flag that disables client collectives. The worker's own linked networking calls additionally reject outbound connections and any bind other than IPv4 loopback port 50052. Local applications can access the raw socket. Do not use an untrusted phone. The worker is designed to stop after 90 seconds, loss of charging power, notification access, moderate thermal status, low available memory or the soft budget being reached. One-second PSS sampling can miss transient peaks. Charging does not establish USB data connectivity. The UI reports foreground notification state, not an authenticated client connection.
 

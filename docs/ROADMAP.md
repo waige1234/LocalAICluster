@@ -1,5 +1,7 @@
 # Roadmap and exit criteria
 
+Resource auto-configuration requires live readings, honest CPU fallback, safe estimates, manual overrides, enforced launch limits and stable settings during a session. Test Windows and Android independently.
+
 |Stage|Prerequisite|Exit evidence|
 |---|---|---|
 |0 Inventory|Authorized host|Private inventory, compiler and USB checks, sanitized Git publication|

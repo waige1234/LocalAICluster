@@ -13,7 +13,7 @@ using System.Windows.Forms;
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly: AssemblyTitle("LocalAICluster Windows 节点")]
 [assembly: AssemblyProduct("LocalAICluster")]
-[assembly: AssemblyVersion("0.1.0.0")]
+[assembly: AssemblyVersion("0.2.0.0")]
 
 namespace LocalAICluster {
     static class Program {
@@ -49,6 +49,12 @@ namespace LocalAICluster {
         readonly ComboBox interfaces;
         readonly TextBox address;
         readonly NumericUpDown threads,cap;
+        readonly Capacity capacity=new Capacity();
+        readonly CheckBox auto;
+        readonly Label cpuInfo,ramInfo,advice;
+        bool ReadyToRun {
+            get {return capacity.Ready && cap.Value<=capacity.Limit;}
+        }
         readonly System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer();
         bool provide, busy;
         volatile bool stopping;
@@ -85,44 +91,52 @@ namespace LocalAICluster {
             MaximizeBox=false;
             AutoScaleDimensions=new SizeF(96,96);
             AutoScaleMode=AutoScaleMode.Dpi;
-            ClientSize=new Size(604,546);
+            ClientSize=new Size(604,584);
             var top=Place(new Panel{BackColor=navy},this,0,0,604,87);
             Line(top,"LocalAICluster",24,13,245,37,Color.White,17,true);
             Line(top,"Windows 节点   /   CPU",26,47,255,26,Color.LightSteelBlue);
             Line(top,"本机识别码",332,14,220,26,Color.LightSteelBlue);
             Line(top,Identity.Label(id.Fingerprint),332,38,260,33,Color.White,13,true);
-            node=ActionButton("提供算力    ·    笔记本",26,109,272,(s,e)=>Mode(true));
-            host=ActionButton("连接节点    ·    台式机",306,109,272,(s,e)=>Mode(false));
-            guide=Line(this,"",24,154,560,35,muted);
-            caption=Line(this,"",24,196,114,33,navy,10,true);
-            interfaces=Place(new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList},this,146,199,430,32);
-            address=Place(new TextBox{MaxLength=15},this,146,199,430,32);
+            node=ActionButton("提供算力    ·    笔记本",26,98,272,(s,e)=>Mode(true));
+            host=ActionButton("连接节点    ·    台式机",306,98,272,(s,e)=>Mode(false));
+            guide=Line(this,"",24,139,560,31,muted);
+            caption=Line(this,"",24,172,114,33,navy,10,true);
+            interfaces=Place(new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList},this,146,175,430,32);
+            address=Place(new TextBox{MaxLength=15},this,146,175,430,32);
             address.Text=id.LastMode=="host"?id.LastAddress:"";
             interfaces.DropDown+=(s,e)=>RefreshAddresses();
-            Line(this,"CPU 线程",24,244,110,30,navy,10,true);
-            threads=Place(new NumericUpDown{Minimum=1,Maximum=8,Value=id.Threads},this,146,246,82,30);
-            Line(this,"内存上限  (MiB)",270,244,157,30,navy,10,true);
-            cap=Place(new NumericUpDown{Minimum=512,Maximum=16384,Increment=512,Value=2048},this,450,246,126,30);
-            var card=Place(new Panel{BackColor=Color.FromArgb(244,248,253)},this,26,295,552,118);
+            var live=Place(new Panel{BackColor=Color.FromArgb(240,248,248)},this,26,213,552,90);
+            cpuInfo=Line(live,"",12,4,355,28,navy,10,true);
+            ramInfo=Line(live,"",12,32,527,26,navy);
+            advice=Line(live,"",12,58,527,26,muted,9);
+            auto=Place(new CheckBox{Text="自动分配",Checked=true,ForeColor=blue},live,426,5,118,27);
+            capacity.Sample();
+            Line(this,"CPU 线程",24,314,110,30,navy,10,true);
+            threads=Place(new NumericUpDown{Minimum=1,Maximum=Capacity.Cores,Value=id.Threads},this,146,316,82,30);
+            Line(this,"内存上限  (MiB)",270,314,157,30,navy,10,true);
+            cap=Place(new NumericUpDown{Minimum=512,Maximum=Math.Max(512,capacity.Total),Increment=128,Value=512},this,450,316,126,30);
+            var card=Place(new Panel{BackColor=Color.FromArgb(244,248,253)},this,26,354,552,110);
             state=Line(card,"",14,9,525,33,blue,11,true);
             peer=Line(card,"",14,44,525,29,navy);
-            stats=Line(card,"",14,74,525,29,muted,9);
-            start=ActionButton("",26,436,244,StartOrStop);
+            stats=Line(card,"",14,73,525,29,muted,9);
+            start=ActionButton("",26,480,244,StartOrStop);
             start.BackColor=blue;start.ForeColor=Color.White;
-            test=ActionButton("本机自检",282,436,142,SelfTest);
-            reset=ActionButton("解除配对",436,436,142,(s,e)=>{
+            test=ActionButton("本机自检",282,480,142,SelfTest);
+            reset=ActionButton("解除配对",436,480,142,(s,e)=>{
                 if(MessageBox.Show(this,"仅删除本机记录。下次更换电脑时，也请在另一端解除配对。",
                     "解除配对？",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes) {
                     try {identity.Forget(); Mode(provide);}
                     catch(IOException) {state.Text="未能删除配对记录，请检查账户权限";}
                 }
             });
-            Line(this,"仅用于可信局域网。关闭窗口会停止节点，保留配对。",24,493,463,32,muted,9);
-            var licenses=Place(new LinkLabel{Text="软件许可",LinkColor=blue,TextAlign=ContentAlignment.MiddleRight},this,475,493,103,32);
+            Line(this,"仅用于可信局域网。关闭窗口会停止节点，保留配对。",24,535,463,32,muted,9);
+            var licenses=Place(new LinkLabel{Text="软件许可",LinkColor=blue,TextAlign=ContentAlignment.MiddleRight},this,475,535,103,32);
             licenses.LinkClicked+=(s,e)=>Notices();
+            auto.CheckedChanged+=(s,e)=>ControlsState();
+            cap.ValueChanged+=(s,e)=>{if(!auto.Checked) RefreshState();};
             Mode(id.LastMode!="host");
-            timer.Interval=750;
-            timer.Tick+=(s,e)=>RefreshState();
+            timer.Interval=1000;
+            timer.Tick+=(s,e)=>{capacity.Sample();RefreshState();};
             timer.Start();
             ResumeLayout(true);
         }
@@ -160,15 +174,32 @@ namespace LocalAICluster {
         }
         void ControlsState() {
             bool idle=!busy && link==null;
-            node.Enabled=host.Enabled=interfaces.Enabled=address.Enabled=test.Enabled=idle;
-            threads.Enabled=cap.Enabled=idle && provide;
+            node.Enabled=host.Enabled=interfaces.Enabled=address.Enabled=idle;
+            if(!idle) {node.BackColor=provide?Color.LightSteelBlue:light;host.BackColor=provide?light:Color.LightSteelBlue;}
+            else {node.BackColor=provide?navy:light;host.BackColor=provide?light:navy;}
+            auto.Enabled=idle && provide;
+            threads.Enabled=cap.Enabled=idle && provide && !auto.Checked;
             reset.Enabled=idle && identity.Peer.Length>0;
-            start.Enabled=!busy;
             start.Text=link!=null?(provide?"停止节点":"断开连接"):(provide?"启动节点":"连接并验证");
             RefreshState();
         }
         void RefreshState() {
             if(worker!=null && !worker.Alive) {End("CPU 进程已退出，请检查内存上限后重试");return;}
+            cpuInfo.Text="本机 CPU  "+Capacity.Cores+" 逻辑核   ·   "+capacity.Activity;
+            ramInfo.Text="内存 (MiB)   可用 "+capacity.Free+" / "+capacity.Total+"     可提交 "+capacity.Commit+"     预留 "+capacity.Reserve;
+            if(link==null && !busy && auto.Checked) {
+                threads.Value=Math.Max(1,capacity.Threads);
+                cap.Maximum=Math.Max(512,capacity.Total);
+                cap.Value=Math.Max(512,capacity.Limit);
+            }
+            advice.Text=!provide?"以上是台式机资源。远端计算参数由笔记本设置。":
+                worker!=null?"下方为当前生效上限，停止再启动时重新分配。":
+                !capacity.Ready?"可用内存或提交额度不足，暂缓启动":
+                !ReadyToRun?"请把内存调至 "+capacity.Limit+" MiB 以内，或勾选自动分配":
+                "建议  "+capacity.Threads+" 线程  ·  "+capacity.Limit+" MiB    启动后固定，停止再启动可更新";
+            start.Enabled=!busy && (link!=null || !provide || ReadyToRun);
+            start.BackColor=start.Enabled?blue:light;
+            test.Enabled=!busy && link==null && (!provide || ReadyToRun);
             peer.Text="已配对设备      "+Identity.Label(identity.Peer);
             if(link==null) stats.Text="首次连接时，请在两台电脑上分别核对对方的识别码。";
             else {
@@ -180,8 +211,10 @@ namespace LocalAICluster {
             }
         }
         void SelfTest(object sender,EventArgs e) {
+            capacity.Sample();RefreshState();
+            if(provide && !ReadyToRun) return;
             busy=true;ControlsState();state.Text="正在本机检查 CPU 节点…";
-            int count=(int)threads.Value, limit=(int)cap.Value;
+            int count=provide?(int)threads.Value:1, limit=provide?(int)cap.Value:512;
             int revision=++generation;
             stopping=false;
             Task.Run(()=>{
@@ -224,6 +257,8 @@ namespace LocalAICluster {
             if(!IPAddress.TryParse(value,out ip) || !Link.Private(ip) || value!=ip.ToString()) {
                 state.Text="请选择或输入有效的局域网 IPv4 地址";return;
             }
+            capacity.Sample();RefreshState();
+            if(provide && !ReadyToRun) return;
             int revision=++generation;
             stopping=false;
             try {

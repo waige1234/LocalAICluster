@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Windows and Android workers now display local CPU and RAM readings, recommend device-specific launch budgets and offer manual control. The Android APK uses a separate test package and labels estimates when the device supplies no CPU headroom.
+
 - Physical Windows pair · Verified laptop CPU offload, five GPU and CPU splits, and desktop reconnection. Added bounded CUDA weighting, separate KV and compute buffer reporting and dashboard history for custom ratios. [See timings](docs/TESTING.md).
 
 - Windows node preview · [One x64 EXE](docs/WINDOWS_NODE.md) provides a laptop CPU worker and desktop connection mode. Includes persistent peer verification, resource limits, local self-test and encrypted loopback acceptance checks.

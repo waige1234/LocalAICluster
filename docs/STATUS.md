@@ -15,6 +15,8 @@ Development preview. Read AGENTS.md and [roadmap](ROADMAP.md) first. Check git s
 
 ## Next steps
 
+Check the new Windows binary on the physical laptop, then test actual allocations and stop behavior under authorized workloads. Keep the Android fallback label visible when CPU headroom is missing.
+
 1. On the next authorized hardware session, use the [Windows EXE](WINDOWS_NODE.md) to check active interruption, task failure, clean reload and operator revocation. Only revoke a retained pair with permission.
 2. Re-test actual disconnect, pairing and recovery across USB and Wi-Fi. Keep raw RPC on loopback and WAN joint inference disabled.
 3. Expand the UI with operator-only management. Keep the native wrapper and custom-base tests separate. Verify remote CI and licenses before packaging. No release has been cut.
@@ -35,6 +37,10 @@ Code at 7974a4d passed the full local 74-test run without skips, both Vue fixtur
 
 The expired SSH invitation is retired for normal use. The private unsigned build is `dist/LocalAICluster-Node.exe`. Its integrated CPU worker, pairing and restart, rejection, GUI self-test, and resource cleanup passed on one Windows host. No laptop connection or model run occurred in this check. Physical acceptance requires an operator-started laptop node and verified peer codes. Record actual link behavior, allocations, layer split, output consistency and timing separately. Do not modify firewall rules automatically.
 
-## Latest checkpoint · Physical Windows pair
+## Physical Windows pair
 
 [Stage 1 measurements](TESTING.md) passed. The operator verified both device codes. Local, all-layer CPU offload and five joint splits completed. Clean desktop restart and reloading the equal split passed. All 24 short outputs passed the fact check with some variation across splits. Prefer local CUDA on this sample. The desktop stopped and retained its pairing. The laptop must be stopped by its operator. No real-device revocation or interruption was attempted. The chart now reads the saved standard and custom laptop profiles.
+
+## Latest checkpoint · Device resource estimates
+
+Windows desktop sensing, manual override and auto-sized CPU self-test passed. The new Android package was installed alongside the original. Live memory changed the recommendation on the phone. CPU headroom was unavailable, and the UI correctly showed the fallback. Automatic mode was restored with no worker or model started. New Windows binary on the laptop, Android foreground startup with dynamic limits, pressured memory, thermal response and sustained inference remain open. See [tests](TESTING.md).

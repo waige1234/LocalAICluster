@@ -12,6 +12,9 @@ import android.widget.*
 
 class NodeActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
+    private val sensor = Headroom()
+    private lateinit var auto: CheckBox
+    private lateinit var advice: TextView
     private lateinit var state: TextView
     private lateinit var start: Button
     private lateinit var stop: Button
@@ -33,7 +36,7 @@ class NodeActivity : Activity() {
         }
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(32), dp(24), dp(32))
+            setPadding(dp(21), dp(14), dp(21), dp(18))
         }
         scroll.addView(column)
         fun label(value: String, size: Int = 15, strong: Boolean = false): TextView {
@@ -42,17 +45,26 @@ class NodeActivity : Activity() {
                 textSize = size.toFloat()
                 setTextColor(ink)
                 if (strong) setTypeface(typeface, Typeface.BOLD)
-                setPadding(0, dp(12), 0, dp(10))
+                setPadding(0, dp(7), 0, dp(6))
                 column.addView(this)
             }
         }
         label("LocalAICluster     /     USB", 15, true).setTextColor(teal)
-        label("手机算力节点", 30, true)
+        label("手机算力节点", 25, true)
         state = label("读取设备状态…", 16, true).apply {
             background = style(Color.WHITE)
-            setPadding(dp(16), dp(20), dp(16), dp(20))
+            setPadding(dp(14), dp(12), dp(14), dp(12))
             setLineSpacing(dp(4).toFloat(), 1f)
         }
+        auto = CheckBox(this).apply {
+            text = "自动分配 CPU 和内存"
+            textSize = 17f
+            setTextColor(teal)
+            isChecked = true
+            setOnCheckedChangeListener { _, _ -> update() }
+            column.addView(this)
+        }
+        advice = label("", 14)
         fun slider(title: String, steps: Int, unit: String, scale: Int): SeekBar {
             val caption = label("", 16, true)
             return SeekBar(this).apply {
@@ -65,13 +77,13 @@ class NodeActivity : Activity() {
                         caption.text = "$title    ${p * scale} $unit"
                     }
                 })
-                progress = 2
+                progress = steps
                 column.addView(this)
             }
         }
-        threads = slider("CPU 线程", 4, "", 1)
-        budget = slider("内存软上限", 4, "MiB", 256)
-        label("仅用于可信手机与已授权的 USB 电脑。设备上的其他应用可能访问本机端口。请保持供电，单次最多运行 90 秒。设备过热或内存不足时将自动停止。")
+        threads = slider("CPU 线程", 2, "", 1)
+        budget = slider("内存软上限", 2, "MiB", 128).apply { min = 2 }
+        label("仅连接可信 USB 电脑，其他应用可能访问本机端口。保持供电，单次 90 秒，过热或内存不足会停止。", 13)
         fun action(title: String, primary: Boolean, click: () -> Unit) = Button(this).apply {
             text = title
             textSize = 16f
@@ -81,12 +93,14 @@ class NodeActivity : Activity() {
             column.addView(this, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(12) })
         }
         start = action("启动 USB 节点", true) {
+            update()
+            if (!start.isEnabled) return@action
             if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(
                 Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                 requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 12)
             } else if (canNotify(this)) {
                 startForegroundService(Intent(this, NodeService::class.java)
-                    .putExtra(THREADS, threads.progress).putExtra(BUDGET, budget.progress * 256))
+                    .putExtra(THREADS, threads.progress).putExtra(BUDGET, budget.progress * 128))
             } else {
                 Toast.makeText(this, "请先在系统设置中允许显示通知", Toast.LENGTH_LONG).show()
             }
@@ -97,26 +111,55 @@ class NodeActivity : Activity() {
         setContentView(scroll)
     }
 
+    private fun update() {
+        val active = getSystemService(NotificationManager::class.java).activeNotifications
+            .firstOrNull { it.id == NOTIFICATION && it.notification.channelId == CHANNEL }?.notification
+        val snapshot = Resources(this, sensor.read(this))
+        val plan = snapshot.plan
+        val plugged = powered(this)
+        val heat = when (snapshot.thermal) { 0 -> "正常"; 1 -> "轻度"; else -> "偏热" }
+        val status = when {
+            active != null -> "前台服务运行中"
+            !plugged -> "请连接 USB 供电"
+            snapshot.blocked -> "内存不足或温度偏高，暂缓启动"
+            else -> "就绪"
+        }
+        val cpu = plan.headroom?.let { "系统余量 " + it.toInt() + "%" } ?: "系统未提供空闲率"
+        state.text = "$status    ·    热状态 $heat" + (if (snapshot.saver) "    省电中" else "") +
+            "\nCPU  " + plan.cores + " 个逻辑核    ·    $cpu" +
+            "\n内存  可用 " + plan.free + " / " + plan.total + " MiB"
+        val count = active?.extras?.getInt(THREADS) ?: 0
+        val limit = active?.extras?.getInt(BUDGET) ?: 0
+        val running = active != null
+        threads.max = maxOf(plan.maxThreads, count)
+        budget.max = maxOf(2, plan.limit / 128, limit / 128)
+        if (running && count > 0 && limit > 0) {
+            threads.progress = count
+            budget.progress = limit / 128
+        } else if (!running && auto.isChecked) {
+            threads.progress = plan.threads
+            budget.progress = maxOf(2, plan.limit / 128)
+        }
+        val basis = if (plan.headroom == null) "按核数和热状态估算" else "按 CPU 余量和热状态估算"
+        advice.text = when {
+            running -> "下方为本次生效值。停止后可重新分配。"
+            snapshot.blocked -> "暂不可启动。为系统预留 " + plan.reserve + " MiB。"
+            else -> basis + "，预留 " + plan.reserve + " MiB。\n建议 " +
+                plan.threads + " 线程 · " + plan.limit + " MiB，启动后固定。"
+        }
+        start.isEnabled = !running && plugged && !snapshot.blocked
+        stop.isEnabled = running
+        auto.isEnabled = !running
+        threads.isEnabled = !running && !auto.isChecked
+        budget.isEnabled = threads.isEnabled
+        for (button in listOf(start, stop)) button.alpha = if (button.isEnabled) 1f else 0.45f
+    }
+
     override fun onResume() {
         super.onResume()
         handler.post(object : Runnable {
             override fun run() {
-                val running = getSystemService(NotificationManager::class.java)
-                    .activeNotifications.any { it.id == NOTIFICATION && it.notification.channelId == CHANNEL }
-                val resources = Resources(this@NodeActivity)
-                val plugged = powered(this@NodeActivity)
-                val label = when {
-                    running -> "前台服务运行中"
-                    !plugged -> "请先连接 USB 供电"
-                    resources.blocked -> "资源不足，暂停启动"
-                    else -> "已停止"
-                }
-                state.text = "$label\n可用内存 ${resources.free} MiB    热状态 ${resources.thermal}"
-                start.isEnabled = !running && plugged && !resources.blocked
-                stop.isEnabled = running
-                threads.isEnabled = !running
-                budget.isEnabled = !running
-                for (button in listOf(start, stop)) button.alpha = if (button.isEnabled) 1f else 0.45f
+                update()
                 handler.postDelayed(this, 1000)
             }
         })

@@ -27,6 +27,15 @@ namespace LocalAICluster {
             throw new Exception("Untrusted peer accepted");
         }
         static void Verify(string root) {
+            var plan=new Capacity();
+            plan.Plan(32,1,65536,48000,52000);
+            if(plan.Threads!=31 || plan.Limit!=43904) throw new Exception("Large machine");
+            plan.Plan(8,0.25,8192,6800,3020);
+            if(plan.Threads!=2 || plan.Limit!=1408) throw new Exception("Commit headroom");
+            plan.Plan(1,0,4096,1300,1800);
+            if(plan.Threads!=1 || plan.Ready) throw new Exception("Low memory");
+            plan.Sample();Thread.Sleep(300);plan.Sample();
+            Console.WriteLine("Host "+plan.Activity+" free "+plan.Free+" budget "+plan.Limit+" threads "+plan.Threads);
             int service=Worker.FreePort(), host=Worker.FreePort();
             while(service==host) host=Worker.FreePort();
             string a=Path.Combine(root,"node"), b=Path.Combine(root,"desktop");
@@ -99,6 +108,22 @@ namespace LocalAICluster {
                 if(!state.Text.Contains("自检通过")) throw new Exception("GUI self-test failed");
                 buttons.Single(b=>b.Text.Contains("提供算力")).PerformClick();
                 if(!buttons.Any(b=>b.Text=="启动节点" && b.Enabled)) throw new Exception("Switch failed");
+                var tick=form.Controls.OfType<Panel>().SelectMany(p=>p.Controls.OfType<CheckBox>()).Single();
+                var limits=form.Controls.OfType<NumericUpDown>().ToArray();
+                if(!tick.Checked || limits.Any(v=>v.Enabled)) throw new Exception("Initial auto");
+                tick.Checked=false;
+                if(!limits.All(v=>v.Enabled)) throw new Exception("Manual editing");
+                foreach(var n in limits) n.Value=n.Minimum;
+                for(int i=0;i<24;i++) {Thread.Sleep(50);Application.DoEvents();}
+                if(limits.Any(n=>n.Value!=n.Minimum)) throw new Exception("Manual changed");
+                tick.Checked=true;
+                using(var bitmap=new Bitmap(form.Width,form.Height)) {
+                    form.DrawToBitmap(bitmap,new Rectangle(Point.Empty,form.Size));
+                    bitmap.Save(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"budget.png"));
+                }
+                test.PerformClick();
+                for(int i=0;i<400 && !test.Enabled;i++) {Thread.Sleep(50);Application.DoEvents();}
+                if(!state.Text.Contains("自检通过")) throw new Exception("Auto launch failed");
                 form.Close();
                 Console.WriteLine("Form mode switch, input validation and CPU self-test passed");
             }

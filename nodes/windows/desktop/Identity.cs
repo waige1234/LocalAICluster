@@ -61,7 +61,7 @@ namespace LocalAICluster {
             if (File.Exists(Path.Combine(folder,"settings.bin"))) {
                 string[] parts = Encoding.ASCII.GetString(Read("settings.bin")).Split('|');
                 LastMode=parts[0]; LastAddress=parts[1];
-                Threads=Math.Max(1,Math.Min(8,int.Parse(parts[2])));
+                Threads=Math.Max(1,Math.Min(Capacity.Cores,int.Parse(parts[2])));
             }
         }
         public void Settings(bool provide, IPAddress address, int threads) {

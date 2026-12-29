@@ -14,13 +14,36 @@ internal const val STOP = "org.localaicluster.worker.STOP"
 internal const val THREADS = "threads"
 internal const val BUDGET = "softBudgetMiB"
 
-internal class Resources(context: Context) {
+internal class Headroom {
+    private var nextRead = 0L
+    private var last: Float? = null
+    fun read(context: Context): Float? {
+        if (Build.VERSION.SDK_INT < 36) return null
+        val now = SystemClock.elapsedRealtime()
+        if (now >= nextRead) {
+            try {
+                val health = context.getSystemService(android.os.health.SystemHealthManager::class.java)
+                nextRead = now + maxOf(1000L, health.cpuHeadroomMinIntervalMillis)
+                last = health.getCpuHeadroom(null).takeIf { it in 0f..100f }
+            } catch (_: RuntimeException) {
+                last = null
+                nextRead = now + 30000
+            }
+        }
+        return last
+    }
+}
+
+internal class Resources(context: Context, headroom: Float? = null) {
     private val memory = ActivityManager.MemoryInfo().also {
         context.getSystemService(ActivityManager::class.java).getMemoryInfo(it)
     }
-    val free = memory.availMem / 1048576
-    val thermal = context.getSystemService(PowerManager::class.java).currentThermalStatus
-    val blocked = memory.lowMemory || free < 1024 || thermal >= PowerManager.THERMAL_STATUS_MODERATE
+    private val power = context.getSystemService(PowerManager::class.java)
+    val thermal = power.currentThermalStatus
+    val saver = power.isPowerSaveMode
+    val plan = Budget(Runtime.getRuntime().availableProcessors(), (memory.totalMem shr 20).toInt(),
+        (memory.availMem shr 20).toInt(), (memory.threshold shr 20).toInt(), thermal, saver, headroom)
+    val blocked = memory.lowMemory || plan.blocked
 }
 
 internal fun canNotify(context: Context): Boolean {
@@ -53,8 +76,12 @@ class NodeService : Service() {
         if (started) return START_NOT_STICKY
         val threads = intent.getIntExtra(THREADS, 0)
         val budget = intent.getIntExtra(BUDGET, 0)
-        if (threads !in 1..4 || budget !in 256..1024 || !canNotify(this) ||
-            Resources(this).blocked || !powered(this)) {
+        val snapshot = Resources(this)
+        // Free memory can shift between UI submission and service creation.
+        val count = minOf(threads, snapshot.plan.maxThreads)
+        val limit = minOf(budget, snapshot.plan.limit)
+        if (!snapshot.plan.accepts(count, limit) || !canNotify(this) ||
+            snapshot.blocked || !powered(this)) {
             stopSelf()
             return START_NOT_STICKY
         }
@@ -65,7 +92,8 @@ class NodeService : Service() {
         val notification = Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_upload)
             .setContentTitle("LocalAICluster · USB")
-            .setContentText("CPU × $threads · $budget MiB · 最多运行 90 秒")
+            .setContentText("CPU × $count · $limit MiB · 最多运行 90 秒")
+            .addExtras(Bundle().apply { putInt(THREADS, count); putInt(BUDGET, limit) })
             .setOngoing(true)
             .addAction(Notification.Action.Builder(null, "停止", stop).build())
             .build()
@@ -78,7 +106,7 @@ class NodeService : Service() {
         main.post(object : Runnable {
             override fun run() {
                 val pssMiB = Debug.getPss() / 1024
-                if (Resources(this@NodeService).blocked || pssMiB >= budget ||
+                if (Resources(this@NodeService).blocked || pssMiB >= limit ||
                     !canNotify(this@NodeService) || !powered(this@NodeService)) {
                     stopSelf()
                 } else {
@@ -89,7 +117,7 @@ class NodeService : Service() {
         Thread({
             try {
                 System.loadLibrary("lac_worker")
-                runCpu(threads)
+                runCpu(count)
             } finally {
                 main.post { stopSelf() }
             }

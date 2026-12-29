@@ -2,6 +2,8 @@
 
 Target design. See STATUS for implemented scope.
 
+Windows Capacity.cs and the Android Budget.kt policy size the CPU process locally at launch. Free RAM, commit headroom, thermal state and CPU availability have platform-specific meanings. A recommendation never grants access or changes a running model. These controls do not negotiate cluster capacity or alter the upstream RPC memory query. The scheduler must not assume all system memory is available to a worker.
+
 The [Windows x64 node](WINDOWS_NODE.md) is a standalone WinForms client with a bundled ggml CPU worker. Identity.cs handles user-bound key storage and peer validation, Link.cs owns encrypted network sessions, Worker.cs supervises a bounded native process, and Main.cs controls the user interface. The desktop presents the existing laptop benchmark endpoint on loopback. The Windows peer pin is independent of the Python registry. It grants no dashboard or task-queue permissions.
 
 The laptop benchmark passes optional bounded CUDA weights to the pinned layer splitter. Speed comparisons use observed assignments and RPC graph operations. The dashboard reads a fixed set of validated summary files, including weighted laptop runs. It receives no completion text, identity codes or live connection capability from these files.

@@ -1,5 +1,13 @@
 # Verification
 
+### CPU and memory auto-configuration
+
+The Windows checks in [the node guide](WINDOWS_NODE.md) passed with live system counters, auto-sized CPU startup, manual value retention across refreshes, role switching, encrypted loopback, denial and shutdown. Synthetic plans covered a 32-processor system with more than 16 GiB available to the worker, commit-limited memory and insufficient memory. The updated EXE passed local self-test. The earlier two-PC measurements below predate this version.
+
+For Android, compile `apps/android_client/native/Budget.kt` and `tests/BudgetChecks.kt` together with the installed Kotlin 1.9.22 compiler. Run `org.localaicluster.worker.BudgetChecksKt` with the standard library. Tests passed for reported and unavailable headroom, single-core minimum, memory reserve, manual bounds, power saving and thermal pressure. The offline API 36 build passed APK v3 signature, alignment, ARM64 JNI, DEX and AAR checks. HBuilderX verified the Vue and UTS bundle with the matching AAR.
+
+The first physical install request was declined while locked. The operator unlocked the phone and approved the retry. The new launcher opened alongside the old package. Android 16 on this device returned no usable CPU headroom. The UI showed 8 visible processors, an estimated 6 worker threads and a changing memory recommendation (4352 to 4224 MiB). Switching to manual enabled both sliders. Re-enabling automatic mode disabled both and resumed updates. No service or model was started. No new laptop, high-load or thermal stress test was performed. Python regression passed 75 of 78 checks, skipping the opt-in USB, SSH and live sample tests. Both dashboard fixtures passed.
+
 ### Stage 1 · Physical Windows desktop GPU and laptop CPU
 
 The operator verified both identification codes during initial pairing with the Windows EXE from 32a9468. The desktop had an active connection to the paired laptop and a separate local loopback connection to the llama.cpp client during inference. The pinned build spoke RPC 12.0 over the application's mutually authenticated TLS link. The laptop offered one CPU backend. No SSH invitation, firewall change or second copy of the model on disk was needed.

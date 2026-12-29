@@ -1,4 +1,5 @@
 #include <jni.h>
+#include <unistd.h>
 #include <arpa/inet.h>
 #include <cerrno>
 #include <cstdlib>
@@ -31,7 +32,7 @@ extern "C" int __wrap_connect(int, const sockaddr *, socklen_t) {
 // to the app's dedicated Android service process.
 extern "C" JNIEXPORT void JNICALL
 Java_org_localaicluster_worker_NodeService_runCpu(JNIEnv *, jobject, jint threads) {
-    if (threads < 1 || threads > 4 || setenv("GGML_RPC_NO_COMM", "1", 1) != 0) return;
+    if (threads < 1 || threads > sysconf(_SC_NPROCESSORS_ONLN) || threads > GGML_MAX_N_THREADS || setenv("GGML_RPC_NO_COMM", "1", 1) != 0) return;
     // CPU and RPC are statically linked. Do not search for external plugins.
     if (!ggml_backend_reg_by_name("CPU")) return;
     auto cpu = ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_CPU);
