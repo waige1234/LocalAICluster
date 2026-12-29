@@ -13,3 +13,5 @@ Start with Python 3.12 and run `python -m unittest discover -s tests -v`. Use th
 [Network tools](docs/NETWORK.md) add paired SSH forwarding, a private Windows CPU worker invitation and bounded TCP measurement. WAN RPC is disabled.
 
 [Build the Android test APK and uni-app bundle](docs/ANDROID_CLIENT.md). A custom base still needs testing.
+
+[Placement](docs/NETWORK.md) uses measured link and device inputs. Power mode requires measured watts.

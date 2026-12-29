@@ -13,3 +13,5 @@
 [网络接入](docs/NETWORK.md)支持显式配对、受限 SSH 和临时 Windows 节点包。公网联合推理禁用。
 
 [Android 客户端](docs/ANDROID_CLIENT.md)提供本地测试 APK 构建与 HBuilderX 工作流。正式基座和三链路切换待验。
+
+[调度器](docs/NETWORK.md)可按实测输入给出单机或分层建议，功耗模式要求实测瓦数。

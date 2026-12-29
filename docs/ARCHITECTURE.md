@@ -15,3 +15,5 @@ USB transport owns a single approved ADB mapping. A monitored phone shell worker
 The transport layer pairs one UUID with multiple expiring links. Forwarding requires a trusted operator route. Reverse invitation grants one temporary forward only and refuses command sessions. WAN independent services need explicit activation.
 
 An ARM64 Kotlin service runs the JNI worker in a dedicated foreground process with a visible notification, resource checks and deadline. The UTS bridge and native test wrapper share the same AAR implementation.
+
+The planner evaluates memory and engine feasibility first, then scores measured links. Plans are advisory and confer no execution capability.

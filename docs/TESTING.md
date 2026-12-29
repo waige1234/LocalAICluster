@@ -40,3 +40,7 @@ Run test_network.py and test_reverse.py via unittest discovery. Nine network che
 ### Stage 4 · Android builds
 
 Four client checks passed. HBuilderX 4.36 produced a Vue and UTS bundle with the matching AAR. The native APK passed v3 verification and alignment checks. The first install attempt was rejected by Android. No permission was bypassed.
+
+### Stage 5 · Placement
+
+Nine scheduler tests cover capacity, shared memory, compatibility, slow links, explicit placement, power and failure cases. These use fixtures. See USB comparisons for actual separate measurements.

@@ -20,3 +20,5 @@ Stages 1–2 · CUDA and USB · Local CUDA, loopback and actual phone CPU partic
 Stage 3 · Trusted network paths · Loopback tests cover both encrypted Windows worker handshake and rejection paths. Physical peer, loss and retransmission measurements, route classification, and recovery are separate gates.
 
 Stage 4 · Android builds · AAR, signed local test APK and HBuilderX bundle built. On-device APK acceptance, custom base, Wi-Fi, WAN and release signing remain open.
+
+Stage 5 · Placement · Advisory planner passed regression tests. Automatic dispatch from calibrated multi-host observations, real power measurements and interruption recovery remain open.
