@@ -40,6 +40,7 @@ class ControlTests(unittest.TestCase):
         self.assertEqual(self.call("get_node_status", node_id=1).status_code, 400)
 
     def test_denial(self):
+        self.assertEqual(self.call("load_sample", threads=2).status_code, 403)
         self.assertEqual(self.call("benchmark_node").status_code, 403)
         self.assertEqual(self.call("start_distributed_inference", model="smol", link="usb").status_code, 403)
         self.assertEqual(self.call("unload_model", engine="llama_cpp", model="smol").status_code, 403)

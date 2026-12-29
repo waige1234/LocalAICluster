@@ -10,6 +10,7 @@
     refresh:'M20 10a8 8 0 1 0-1 6M20 4v6h-6',
     clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2',
     lock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3',
+    settings:'M3 6h5M12 6h9M3 18h10M17 18h4M8 3h4v6H8zM13 15h4v6h-4z',
   };
   const icon = name => h('svg', {viewBox:'0 0 24 24', fill:'none', stroke:'currentColor',
     'stroke-width':1.7, 'stroke-linejoin':'round', 'stroke-linecap':'round', 'aria-hidden':true},
@@ -23,6 +24,29 @@
     timed_out:'超时', failed:'失败'};
   const unit = (n,d,u) => Number.isFinite(n) ? (n/d).toFixed(1)+' '+u : '—';
   const memory = n => unit(n, 2**30, 'GiB');
+  const validThreads = n => Number.isInteger(n) && n>=1 && n<=4;
+  const usbNode = n => Array.isArray(n.links) && n.links.some(l=>l.link==='usb');
+  const usbLive = n => usbNode(n) && n.links.some(l=>l.link==='usb' && l.online===true);
+  const operationAllowed = (r,action) => {
+    if (!r || r.busy!==false) return false;
+    if (action==='usb') return r.allow_usb===true && r.loaded===false;
+    return r.allow_sample===true && r.loaded===(action!=='load');
+  };
+  const results = (data, usb) => {
+    const trials = usb ? data.trials : [data];
+    const valid = n => Number.isFinite(n) && n>0;
+    if (!Array.isArray(trials) || !trials.length || !trials.every(t=>valid(t?.ttft_ms) && valid(t?.decode_tps)))
+      throw Error('测试结果缺少有效的首字延迟或生成速度。');
+    let evidence = '';
+    if (usb) {
+      const {CPU, CUDA0, RPC0} = data.layers || {};
+      const host = CUDA0 || CPU;
+      if (![host,RPC0,data.remote_graphs].every(n=>Number.isInteger(n) && n>0))
+        throw Error('未确认双方分层和手机计算记录，请检查设备与测试日志。');
+      evidence = (CUDA0?'GPU':'CPU')+' '+host+' 层 · 手机 '+RPC0+' 层 · 远端计算 '+data.remote_graphs+' 次';
+    }
+    return {usb, evidence, trials, time:new Date().toLocaleTimeString('zh-CN')};
+  };
   const date = t => Number.isFinite(t) ? new Date(t*1000).toLocaleTimeString('zh-CN') : '—';
   const section = (cls, ico, title, content, action=null) => h('section', {class:cls},
     [div('bar',[h('h2',[icon(ico),title]),action]), ...content]);
@@ -32,16 +56,18 @@
       const key = ref('');
       const state = reactive({ nodes:[], resources:{}, engines:[], engine:'', models:[], model:'',
         prompt:'', id:'', job:null, logs:[], output:null, link:null, updated:'', connected:false,
-        error:'', busy:false });
+        error:'', busy:false, threads:2, operation:'', latest:null, registration:'' });
       const api = async (name, params={}) => {
         const res = await fetch('/api/'+name, {method:'POST', cache:'no-store',
-          credentials:'omit', redirect:'error', signal:AbortSignal.timeout(65000),
+          credentials:'omit', redirect:'error',
+          signal:AbortSignal.timeout(name==='start_distributed_inference'?240000:75000),
           headers:{'Content-Type':'application/json', Authorization:'Bearer '+key.value.trim()},
           body:JSON.stringify(params)});
         let data;
         try { data = await res.json(); } catch { data = {}; }
         if (!res.ok) {
-          if ([401,403].includes(res.status)) throw Error('请检查访问令牌。');
+          if (res.status===401) throw Error('请检查访问令牌。');
+          if (res.status===403) throw Error('本次会话未开放此操作，或服务当前无法执行。');
           const code = /^[a-z0-9_]{1,48}$/.test(data.error) ? data.error : 'HTTP '+res.status;
           throw Error('操作失败 · '+code);
         }
@@ -62,14 +88,17 @@
         state.models = (await api('list_models',{engine:state.engine})).models;
         state.model = state.models.some(m=>m.id===previous) ? previous : state.models[0]?.id || '';
       };
-      const refresh = run(async () => {
+      const overview = async () => {
         const [nodes, resources, engines] = await Promise.all([
           api('list_cluster_nodes'), api('get_cluster_resources'), api('list_inference_engines')]);
         Object.assign(state, {nodes:nodes.nodes, resources, engines:engines.engines, connected:true,
           updated:new Date().toLocaleTimeString('zh-CN')});
+        if (resources.runtime?.loaded && validThreads(resources.runtime.threads))
+          state.threads=resources.runtime.threads;
         if (!state.engines.some(e=>e.engine===state.engine)) state.engine = state.engines[0]?.engine || '';
         await loadModels();
-      });
+      };
+      const refresh = run(async () => { state.registration=''; await overview(); });
       const inspect = async () => {
         const params = {task_id:state.id.trim()};
         state.output = null;
@@ -89,6 +118,90 @@
         await inspect();
       });
       const measure = run(async () => {state.link = null; state.link = await api('benchmark_connection');});
+      const canRegister = () => state.connected && state.resources.runtime?.allow_usb===true &&
+        state.resources.runtime.busy===false;
+      const canRevoke = id => canRegister() && state.nodes.some(n=>n.node_id===id && usbNode(n));
+      const registration = id => run(async () => {
+        const pairing = id===undefined;
+        if (!(pairing ? canRegister() : canRevoke(id))) return;
+        if (!window.confirm(pairing ?
+          '请确认仅连接一台自有 Android 手机，且已在手机上授权此主机进行 USB 调试。此次操作只在本机登记这台设备。确认登记？' :
+          '确认从本机撤销节点 '+id+' 的 USB 登记？此操作不会关闭手机上的 USB 调试授权。')) return;
+        state.registration='';
+        let result;
+        try {
+          result = pairing ? await api('pair_usb') : await api('revoke_usb',{node_id:id});
+        } finally {
+          // A lost reply must not leave stale approval controls enabled.
+          state.nodes=[];
+          await overview();
+        }
+        const exists = state.nodes.some(n=>usbNode(n) && n.node_id===(pairing ? result.node_id : id));
+        if (pairing ? result.paired!==true || !exists : result.revoked!==true || exists)
+          throw Error('未能核实 USB 登记状态，请刷新节点列表。');
+        state.registration = pairing ? '已在本机登记 USB 手机。' : '已撤销此手机在本机的 USB 登记。';
+      });
+      const operate = action => run(async () => {
+        if (!state.connected || !operationAllowed(state.resources.runtime,action)) return;
+        if (action==='usb' && !state.nodes.some(usbLive)) return;
+        if (action==='load' && !validThreads(state.threads)) throw Error('请选择 1 至 4 个 CPU 线程。');
+        if (action==='unload' && !window.confirm('卸载本地样例会取消正在运行及排队中的任务。确认卸载？')) return;
+        if (action==='usb' && !window.confirm('请确认仅连接一台已授权 USB 调试且已在本机登记的 Android 手机。此次测试将通过 ADB 临时启动手机计算进程，与主机共同运行 SmolLM2 样例，测量分层和推理性能。确认开始？')) return;
+        const [method, body, message] = {
+          load:['load_sample',{threads:state.threads},'正在加载本地样例…'],
+          unload:['unload_model',{engine:'llama_cpp',model:'smol'},'正在停止任务并卸载样例…'],
+          local:['benchmark_node',{},'正在测试本地模型…'],
+          usb:['start_distributed_inference',{model:'smol',link:'usb'},'正在联合测试，请保持手机连接…'],
+        }[action];
+        state.operation = message;
+        state.latest = null;
+        try {
+          const response = await api(method,body);
+          if (action==='local' || action==='usb') state.latest=results(response,action==='usb');
+        } finally {
+          state.operation = '';
+          // Never retry mutations. Re-read actual service state even after a timeout.
+          state.resources.runtime=null;
+          state.models=[]; state.model='';
+          await overview();
+          if (action==='unload' && state.job) await inspect();
+        }
+      });
+      const controls = r => {
+        const ready = r?.allow_sample===true || r?.allow_usb===true;
+        const paired = state.nodes.some(usbNode);
+        const online = state.nodes.some(usbLive);
+        const disabled = action => state.busy || !operationAllowed(r,action);
+        const latest = state.latest;
+        const statusText = state.operation || (r?.busy ? '服务忙，请稍后刷新。' :
+          !r ? '暂未读取到服务权限。' : !ready ? '本次会话未开放模型启停和 USB 联合测试。' :
+          r.loaded ? '已加载 · '+(r.cpu?'CPU':'GPU')+' · '+r.threads+' 个 CPU 线程' :
+          '本地样例未加载');
+        return section('runtime','settings','样例服务',[
+          h('p',{class:'muted',role:'status'},statusText),
+          r?.allow_sample===true && div('runtime-actions', r.loaded ? [
+            btn('本机测试',operate('local'),disabled('local'),'primary','play'),
+            btn('卸载样例',operate('unload'),disabled('unload'),'danger'),
+          ] : [
+            label('本机 CPU 线程上限',h('select',{value:state.threads,disabled:disabled('load'),
+              onChange:e=>{state.threads=Number(e.target.value);}},
+              [1,2,3,4].map(n=>h('option',{value:n},String(n))))),
+            btn('加载样例',operate('load'),disabled('load')||!validThreads(state.threads),'primary','play'),
+          ]),
+          r?.allow_usb===true && div('usb-run',[
+            note(!paired?'请先在「计算节点」中登记已授权的 USB 手机。':
+              !online?'已登记的 USB 链路离线。请检查手机连接和授权，再刷新概览。':
+              r.loaded?'请先卸载本地样例，再进行 USB 联合测试。':'请保持一台已登记的手机连接，测试主机与手机分层推理。'),
+            btn('USB 联合测试',operate('usb'),!online || disabled('usb')),
+          ]),
+          latest && div('latest',[
+            div('bar',[h('b',latest.usb?'USB 联合测试记录':'本机测试记录'),h('time',latest.time)]),
+            latest.evidence && note(latest.evidence),
+            ...latest.trials.map((t,i)=>div('bar',[h('small','第 '+(i+1)+' 次 · 首字 '+unit(t.ttft_ms,1,'ms')),
+              h('b',unit(t.decode_tps,1,'token/s'))])),
+          ]),
+        ],ready?h('span',{class:'offline'},'SmolLM2 135M'):null);
+      };
       const meter = (title, free, total) => div('metric', [
         h('span',title), h('strong',memory(free)), h('small','总量 '+memory(total)),
         Number.isFinite(free) && total>0 && h('meter',{max:total,value:free,'aria-label':title})]);
@@ -134,19 +247,33 @@
                 h('small',s.engines.map(e=>e.engine).join(' / ')||'暂无引擎信息')])]),
             div('grid',[
               div('stack',[
-                section('nodes','server','计算节点',s.nodes.length ? s.nodes.map(n=>div('node',[
-                  div('bar',[h('code',n.node_id),h('span',{class:n.online?'online':'offline'},n.online?'在线':'离线')]),
-                  div('links',n.links?.length?n.links.map(l=>h('span',l.link+' · '+(l.online?'已连接':'离线'))):'暂无链路')]))
-                    : [div('empty',[icon('cluster'),note(empty)])]),
+                section('nodes','server','计算节点',[
+                  ...s.nodes.map(n=>div('node',[
+                    div('bar',[h('code',n.node_id),h('span',{class:n.online?'online':'offline'},n.online?'在线':'离线')]),
+                    div('links',[
+                      ...(n.links?.length ? n.links.map(l=>h('span',l.link+' · '+(l.online?'已连接':'离线'))) : ['暂无链路']),
+                      usbNode(n) && btn('撤销 USB 登记',registration(n.node_id),s.busy||!canRevoke(n.node_id),'danger'),
+                    ])])),
+                  !s.nodes.length && div('empty',[icon('cluster'),note(empty)]),
+                  (r.runtime?.allow_usb===true || s.nodes.some(usbNode)) &&
+                    note('登记仅对本机生效。连接前仍须在手机上授权 USB 调试。'),
+                  s.registration && h('p',{class:'registration',role:'status'},s.registration),
+                ],r.runtime?.allow_usb===true && btn('登记 USB 手机',registration(),s.busy||!canRegister())),
                 section('bench','network','连接性能',[
                   div('stats',[['往返延迟',unit(b.rtt_ms,1,'ms')],['抖动',unit(b.jitter_ms,1,'ms')],
                     ['上行',unit(b.upload_bps,1e6,'Mbps')],['下行',unit(b.download_bps,1e6,'Mbps')]]
                     .map(([name,value])=>div('datum',[h('small',name),h('b',value)]))),
+                  r.usb_sample && div('best',[
+                    h('strong','USB 历史实测 · '+new Date(r.usb_sample.measured*1000).toLocaleDateString('zh-CN')),
+                    h('p','往返 '+unit(r.usb_sample.rtt_ms,1,' ms')+' · 抖动 '+unit(r.usb_sample.jitter_ms,1,' ms')),
+                    h('p','上行 '+unit(r.usb_sample.upload_bps,1e6,' Mbps')+' · 下行 '+unit(r.usb_sample.download_bps,1e6,' Mbps'))
+                  ]),
                   note(s.link?'结果仅反映主机回环，不代表手机或笔记本链路。':'短时测试仅测主机回环。设备实测见下方历史记录。')
                 ],btn('测试连接',measure,locked)),
                 s.connected && history,
               ]),
               div('stack',[
+                s.connected && controls(r.runtime),
                 section('submit','chip','独立推理',[
                   div('fields',[
                     select('引擎',s.engine,s.engines.map(e=>e.engine),'暂无可用引擎',

@@ -34,3 +34,20 @@ def summaries(directory):
                 except (OSError, TypeError, ValueError, AttributeError, KeyError, RecursionError, OverflowError):
                     continue
     return sorted(rows, key=lambda row: row["seconds"])
+
+
+def usb_sample(directory):
+    file = directory / "usb-tcp.json"
+    try:
+        if not file.is_file() or file.stat().st_size > 65536:
+            return None
+        raw = json.loads(file.read_bytes())
+        if len(raw["trials"]) != 3 or not all(t["link"] == "usb" for t in raw["trials"]):
+            return None
+        data = {k: median(t[k] for t in raw["trials"])
+                for k in ("rtt_ms", "jitter_ms", "upload_bps", "download_bps")}
+        if not all(type(v) in (float, int) and math.isfinite(v) and v >= 0 for v in data.values()):
+            return None
+        return dict(data, measured=file.stat().st_mtime)
+    except (OSError, TypeError, ValueError, KeyError, RecursionError, OverflowError):
+        return None

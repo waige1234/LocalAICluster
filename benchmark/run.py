@@ -64,12 +64,12 @@ def evidence(log):
 
 
 @contextmanager
-def worker(peer):
+def worker(peer, usb_device=None):
     if peer == "local":
         yield None, None
     elif peer == "usb":
         from nodes.android import UsbTransport, session
-        with session(UsbTransport.discover()) as phone, phone.rpc() as port:
+        with session(usb_device or UsbTransport.discover()) as phone, phone.rpc() as port:
             yield port, phone
     elif peer == "laptop":
         yield 50062, None
@@ -93,12 +93,12 @@ def gpu_sample():
         return None
 
 
-def run(peer, mode, cpu, quiet=False):
+def run(peer, mode, cpu, quiet=False, usb_device=None):
     name = f"{'cpu' if cpu else 'cuda'}-{peer}-{mode}"
     log = REPORTS / (name + ".log")
     result = dict(mode=mode, peer=peer, cpu=cpu, model_sha256=MODEL_HASH,
                   gpu_system_mib_before=gpu_sample())
-    with worker(peer) as (port, phone):
+    with worker(peer, usb_device) as (port, phone):
         with server(mode, log, port=port, cpu=cpu, verbosity=5) as (api, key, load, pid):
             result["startup_s"] = load
             result["trials"] = [completion(api, key) for _ in range(3)]

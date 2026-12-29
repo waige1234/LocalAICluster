@@ -6,9 +6,10 @@ from pathlib import Path
 import threading
 import uuid
 
-from benchmark.history import summaries
+from benchmark.history import summaries, usb_sample
 from benchmark.run import completion, run
 from core import Registry
+from core.usb_registry import UsbRegistry
 from engines import Engine
 from engines.llama_cpp import ROOT, server
 from hardware import snapshot
@@ -33,14 +34,17 @@ def check_sample():
 
 
 class Control:
-    def __init__(self, private: Path = ROOT, *, sample=False, cpu=False, usb_test=False):
+    def __init__(self, private: Path = ROOT, *, sample=False, cpu=False, usb_test=False, allow_sample=False):
         private.mkdir(exist_ok=True, parents=True)
         self.private = private
         self.stack = ExitStack()
         self.lock = threading.RLock()
         self.cpu = cpu
         self.usb_test = usb_test
+        self.allow_sample = sample or allow_sample
         self.runtime = None
+        self.busy = False
+        self.threads = 4
         self.queue = None
         try:
             self.registry = Registry(private / "registry.sqlite")
@@ -50,18 +54,42 @@ class Control:
                 with identity.open("x", encoding="ascii") as f:
                     json.dump([node_id, self.registry.pair(node_id)], f)
             self.node, self.credential = json.loads(identity.read_text("ascii"))
+            self.usb = UsbRegistry(private, self.registry, self.credential)
             self.list_cluster_nodes()
-            approved = []
+            self.queue = TaskManager(private / "queue.sqlite")
             if sample:
-                check_sample()
-                self.runtime = self.stack.enter_context(server(
-                    "local", private / "reports/service.log", cpu=cpu, context=1024))
-                port, key, *_ = self.runtime
-                approved.append(Engine("llama_cpp", port, ["smol"], api_key=key))
-            self.queue = TaskManager(private / "queue.sqlite", approved)
+                self.load_sample(threads=self.threads)
         except BaseException:
-            self.stack.close()
+            self.close()
             raise
+
+    def load_sample(self, threads: int) -> dict[str, object]:
+        """Explicit HTTP operator control only. Never grant system commands."""
+        if not self.allow_sample:
+            raise PermissionError
+        if type(threads) is not int or not 1 <= threads <= 4:
+            raise ValueError("invalid_thread_limit")
+        with self.lock:
+            if self.runtime or self.busy:
+                raise RuntimeError("runtime_busy")
+            self.busy = True
+            try:
+                check_sample()
+                runtime = self.stack.enter_context(server(
+                    "local", self.private / "reports/service.log", cpu=self.cpu,
+                    threads=threads, context=1024))
+                port, key, *_ = runtime
+                approved = Engine("llama_cpp", port, ["smol"], api_key=key)
+                self.queue.close()
+                self.queue = TaskManager(self.private / "queue.sqlite", [approved])
+                self.threads = threads
+                self.runtime = runtime
+                return {"loaded": True, "threads": threads}
+            except BaseException:
+                self.stack.close()
+                raise
+            finally:
+                self.busy = False
 
     def close(self):
         with self.lock:
@@ -74,7 +102,27 @@ class Control:
     def list_cluster_nodes(self) -> dict[str, object]:
         """Return paired identities and last known links."""
         self.registry.register(self.node, "local", self.credential)
-        return {"nodes": self.registry.nodes()}
+        with self.lock:
+            current = self.usb.current() if self.usb_test else None
+            nodes = self.registry.nodes()
+            for row in nodes:
+                for link in row["links"]:
+                    if link["link"] == "usb":
+                        link["online"] = current == row["node_id"]
+                row["online"] = any(link["online"] for link in row["links"])
+            return {"nodes": nodes}
+
+    def pair_usb(self) -> dict[str, object]:
+        with self.lock:
+            if not self.usb_test:
+                raise PermissionError
+            return self.usb.pair()
+
+    def revoke_usb(self, node_id: str) -> dict[str, object]:
+        with self.lock:
+            if not self.usb_test:
+                raise PermissionError
+            return self.usb.revoke(node_id)
 
     def get_node_status(self, node_id: str) -> dict[str, object]:
         """Read one paired UUID."""
@@ -89,7 +137,12 @@ class Control:
 
     def get_cluster_resources(self) -> dict[str, object]:
         """Report the control host only. Do not sum RAM and VRAM."""
-        return {"node_id": self.node, "benchmarks": summaries(self.private / "reports"), **snapshot()}
+        state = {"allow_sample": self.allow_sample, "allow_usb": self.usb_test,
+                 "loaded": bool(self.runtime), "cpu": self.cpu, "threads": self.threads,
+                 "busy": self.busy}
+        return {"node_id": self.node, "runtime": state,
+                "benchmarks": summaries(self.private / "reports"),
+                "usb_sample": usb_sample(self.private / "reports"), **snapshot()}
 
     def benchmark_connection(self) -> dict[str, object]:
         """Measure bounded loopback TCP, never a remote route."""
@@ -129,8 +182,13 @@ class Control:
         with self.lock:
             if not self.usb_test or model != "smol" or link != "usb" or self.runtime:
                 raise PermissionError
+            device, _ = self.usb.authorized()
             check_sample()
-            return run("usb", "joint", self.cpu, quiet=True)
+            self.busy = True
+            try:
+                return run("usb", "joint", self.cpu, quiet=True, usb_device=device)
+            finally:
+                self.busy = False
 
     def unload_model(self, engine: str, model: str) -> dict[str, object]:
         """Cancel sample jobs, close the owned server and retain historical results."""

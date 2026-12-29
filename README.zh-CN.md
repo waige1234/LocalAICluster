@@ -27,3 +27,5 @@ npm.cmd --prefix apps/dashboard ci --prefer-offline --ignore-scripts --no-audit 
 - [引擎适配](docs/ENGINES.md)中的 Ollama 和 Strata 目前只做了协议测试。[受控代码修改](docs/CONTROLLED.md)只允许在临时工程内执行规定操作。
 
 请阅读[安全边界](SECURITY.md)与[架构](docs/ARCHITECTURE.md)。硬件实测、回环和软件测试分别记录在[测试文档](docs/TESTING.md)。公共仓库不包含权重、私有配置、设备日志或二进制运行库。
+
+当前已配置的项目可直接双击 [LocalAICluster.cmd](LocalAICluster.cmd) 启动只读概览。若要手动启停测试模型并登记授权手机，在本次明确授权范围内运行 `.\.venv\Scripts\python.exe -m api.web --allow-sample --usb-test`。参见 [Windows 本地预览包](docs/PREVIEW.md) 和 [USB 链路测量](docs/USB_LINK.md)。

@@ -22,3 +22,7 @@ Development preview. Read AGENTS.md and [roadmap](ROADMAP.md) first. Check git s
 ## Local state
 
 The original attached instructions and environment report are ignored under .private. Keep private benchmarks, the independent virtual environment, Android build outputs and development keys out of Git. On a filesystem without ownership metadata use a process-scoped Git safe.directory for this verified checkout only. Do not set wildcard trust. A current queue owner must be stopped cleanly before another process uses its database.
+
+## Preview · Operator controls and physical link
+
+Web permissions, USB registration, measured TCP and verified revocation are implemented. Complete physical laptop, Wi-Fi, long-run and security acceptance before a release. The source and local development bundle remain previews.

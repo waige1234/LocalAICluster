@@ -13,18 +13,41 @@ def unsafe(name, data):
             or b"\0" in data or PRIVATE.search(data) or PRIVATE.search(name.encode()))
 
 
+def inspect_index(entries):
+    """Read via one batch process. Reject oversized entries before loading them."""
+    with subprocess.Popen(["git", "cat-file", "--batch"], stdin=subprocess.PIPE,
+                          stdout=subprocess.PIPE) as git:
+        try:
+            for entry in entries:
+                meta, name = entry.split(b"\t", 1)
+                mode, oid, stage = meta.split()
+                if mode not in (b"100644", b"100755") or stage != b"0":
+                    raise ValueError("unsupported index entry")
+                git.stdin.write(oid + b"\n")
+                git.stdin.flush()
+                hash_read, kind, raw = git.stdout.readline().split()
+                size = int(raw)
+                if kind != b"blob" or hash_read != oid or not 0 <= size <= 512_000:
+                    raise ValueError("invalid or oversized blob")
+                data = git.stdout.read(size)
+                if len(data) != size or git.stdout.read(1) != b"\n" or unsafe(name.decode(), data):
+                    raise ValueError("rejected index content")
+        except BaseException:
+            git.kill()
+            raise
+        finally:
+            git.stdin.close()
+    if git.returncode:
+        raise ValueError("incomplete batch")
+
+
 def main():
     files = subprocess.check_output(["git", "ls-files", "--stage", "-z"]).split(b"\0")
-    failed = False
-    for entry in filter(None, files):
-        meta, name = entry.split(b"\t", 1)
-        mode, oid, stage = meta.split()
-        if mode not in (b"100644", b"100755") or stage != b"0" or unsafe(
-                name.decode(), subprocess.check_output(["git", "cat-file", "blob", oid])):
-            print("Review rejected entry", name.decode())
-            failed = True
+    if len(files) < 2:
+        return 1
+    inspect_index(filter(None, files))
     print(f"Checked {len(files)-1} index entries")
-    return int(failed or len(files) < 2)
+    return 0
 
 
 if __name__ == "__main__":

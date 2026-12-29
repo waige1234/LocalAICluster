@@ -23,3 +23,5 @@ Explicit allowlists and credential-bearing local clients sit behind a single SQL
 Discovery returns private, expiring hints only, never routes. The Android app proof reuses the authorized USB transport without pushing a command-line worker.
 
 The local API and SDK bind to one operation allowlist. Stdio trusts the parent. The web interface adds local host and origin checks, a session credential and a request-size limit. The mcp directory is a launcher directory without a package initializer to avoid shadowing the SDK.
+
+HTTP-only lifecycle and registration routes require explicit process flags. A host-specific USB UUID and existing ADB authorization gate each run. Stdio cannot pair a new peer or switch a model. The private preview package uses the reviewed source tree, CPU runtime, local Vue runtime and notices. No hardware profile, task or model is included.

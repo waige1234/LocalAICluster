@@ -27,3 +27,5 @@ Open [the local dashboard](http://127.0.0.1:8765/). Enter the temporary value fr
 - [Engine adapters](docs/ENGINES.md) include independent Ollama and Strata protocol tests. Neither was used for the measurements. [Controlled tool demo](docs/CONTROLLED.md) limits changes to a temporary exercise.
 
 Read [security limits](SECURITY.md) and [architecture](docs/ARCHITECTURE.md). See [testing](docs/TESTING.md) for separate physical, loopback and fixture results. The public tree contains no model weights, runtime binaries, private setup or hardware logs.
+
+[Windows local preview](docs/PREVIEW.md), [USB link measurement](docs/USB_LINK.md), enrollment and revocation are available. The dashboard requires explicit --allow-sample or --usb-test flags for operator actions.
