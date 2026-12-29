@@ -13,7 +13,7 @@
             android:foregroundServiceType="specialUse" android:exported="false"
             android:stopWithTask="true" android:process=":lac_worker">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="User-started, visible on-device CPU inference with optional continuous USB standby for an attached workstation." />
+                android:value="User-started, visible on-device CPU inference with optional continuous standby and authenticated tasks over USB, Wi-Fi or a private overlay." />
         </service>
     </application>
 </manifest>

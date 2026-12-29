@@ -30,6 +30,10 @@ def create_app(control, key):
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
     calls = {n: validate_call(config={"strict": True})(getattr(control, n)) for n in (*TOOLS, "load_sample", "pair_usb", "revoke_usb")}
 
+    if getattr(control, "mesh", False):
+        for name in ("network_task", "pair_network_phone"):
+            calls[name] = validate_call(config={"strict": True})(getattr(control, name))
+
     @app.middleware("http")
     async def restrict(request: Request, call_next):
         if request.client is None or request.client.host not in ("127.0.0.1", "::1"):
@@ -90,12 +94,13 @@ def main():
     cli.add_argument("--sample", action="store_true")
     cli.add_argument("--allow-sample", action="store_true")
     cli.add_argument("--cpu", action="store_true")
+    cli.add_argument("--mesh", action="store_true")
     cli.add_argument("--usb-test", action="store_true")
     cli.add_argument("--port", default=8765, type=int)
     args = cli.parse_args()
     secret = secrets.token_urlsafe(36)
     control = Control(sample=args.sample, cpu=args.cpu, usb_test=args.usb_test,
-                      allow_sample=args.allow_sample)
+                      allow_sample=args.allow_sample, mesh=args.mesh)
     session = ROOT / "dashboard.key"
     try:
         with session.open("x", encoding="ascii") as file:

@@ -101,4 +101,10 @@ pre { padding:14px; white-space:pre-wrap; background:#f5f8fc; border-radius:10px
 .nodes>.bar {flex-wrap:wrap}
 .nodes>.muted {margin-top:16px}
 .links button {padding:5px 10px;font-size:13px;margin-left:auto}
+.mesh .toggle {display:flex;align-items:center;gap:7px;cursor:pointer}
+.mesh input[type=checkbox] {width:16px;height:16px;accent-color:#1559c1}
+.mesh details,.mesh .fields,.mesh>label {margin-top:15px}
+.mesh summary {cursor:pointer;color:#1659b7}
+.mesh .runtime-actions {align-items:center;margin-bottom:14px}
+.mesh .toggle {min-width:max-content}
 .registration {color:#006946;font-size:13px;margin-top:10px}

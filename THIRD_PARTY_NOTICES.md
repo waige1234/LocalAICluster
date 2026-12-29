@@ -10,7 +10,9 @@ Review dependencies and bundled runtimes of each artifact before release. The pr
 
 ### Local Windows node preview
 
-The local executable embeds the pinned ggml CPU RPC server, built statically with MSVC. Its software notices include the project license, upstream MIT notice and Mozilla Foundation notice from llamafile sgemm. The isolated source copy disables multi-peer communication setup, removes local paths from assertion text and omits an unsupported MSVC compiler option. No model or .NET redistributable is embedded. Review all static components and signing before public distribution.
+The optional Tailscale client is installed separately by the operator and is not bundled. See [Tailscale downloads](https://tailscale.com/download).
+
+The local executable embeds the pinned ggml CPU RPC server and a fixed-task llama.cpp decoder, built statically with MSVC. Its software notices include the project license, upstream MIT notice and Mozilla Foundation notice from llamafile sgemm. The isolated source copy disables multi-peer communication setup, removes local paths from assertion text and omits an unsupported MSVC compiler option. No model or .NET redistributable is embedded. Review all static components and signing before public distribution.
 
 ### Python and web dependencies
 

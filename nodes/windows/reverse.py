@@ -224,7 +224,8 @@ async def serve(invitation: Invitation, ttl: int = 900, root: Path = ROOT, *, re
         async with asyncssh.listen(
             invitation.bind, invitation.port, config=None, server_factory=lambda: _Receiver(gate),
             server_host_keys=[host], public_key_auth=True, password_auth=False,
-            kbdint_auth=False, host_based_auth=False, gss_auth=False, gss_kex=False,
+            # Skip FQDN lookup on offline/VPN adapters. GSS is disabled.
+            kbdint_auth=False, host_based_auth=False, gss_auth=False, gss_kex=False, gss_host=None,
             agent_forwarding=False, x11_forwarding=False, allow_pty=False, allow_scp=False,
             login_timeout=10, keepalive_interval=10, keepalive_count_max=2, max_startups=3,
         ):

@@ -9,6 +9,12 @@ using System.Security.Authentication;
 namespace LocalAICluster {
     sealed class Link : IDisposable {
         public const int Service = 50168, HostPort = 50062;
+        readonly Worker worker;
+        readonly bool overlay,joint;
+        public static bool Tail(IPAddress ip) {
+            var b=ip.GetAddressBytes();
+            return b.Length==4 && b[0]==100 && b[1]>=64 && b[1]<=127;
+        }
         readonly Identity identity;
         readonly bool node;
         readonly IPAddress address;
@@ -26,8 +32,10 @@ namespace LocalAICluster {
                 b[0]==192 && b[1]==168);
         }
         public Link(Identity self, bool provide, IPAddress ip, int local, int service,
-                    Func<string,bool> confirm, Action<string> update, bool testing=false) {
-            if (!Private(ip) && !(testing && ip.Equals(IPAddress.Loopback))) throw new ArgumentException();
+                    Func<string,bool> confirm, Action<string> update, bool testing=false, Worker cpu=null, bool vpn=false, bool allowJoint=false) {
+            worker=cpu;overlay=vpn;joint=!vpn || allowJoint;
+            if(vpn && (!provide || cpu==null || self.Peer.Length==0 || !Tail(ip))) throw new ArgumentException();
+            if (!vpn && !Private(ip) && !(testing && ip.Equals(IPAddress.Loopback))) throw new ArgumentException();
             identity=self; node=provide; address=ip;
             destination=node?local:service;
             approve=confirm; notify=update;
@@ -76,14 +84,22 @@ namespace LocalAICluster {
         }
         void Session(TcpClient incoming) {
             var source=((IPEndPoint)incoming.Client.RemoteEndPoint).Address;
-            if (node && !(Private(source) || (source.Equals(IPAddress.Loopback) && address.Equals(source)))) return;
+            if (node && overlay && !Tail(source)) return;
+            if (node && !overlay && !(Private(source) || (source.Equals(IPAddress.Loopback) && address.Equals(source)))) return;
             incoming.NoDelay=true;
             if (node) {
                 incoming.ReceiveTimeout=incoming.SendTimeout=identity.Peer.Length==0 ? 90000:10000;
                 using (var ssl=identity.Secure(incoming.GetStream(),true,approve)) {
                     int cmd=ssl.ReadByte();
                     if(cmd==1) {ssl.WriteByte(1); notify("配对成功，等待计算任务"); return;}
-                    if(cmd!=2) return;
+                    if(worker!=null && (cmd==3 || cmd==4)) {
+                        incoming.ReceiveTimeout=incoming.SendTimeout=30000;
+                        if(cmd==4) notify("执行独立推理 · 首次缓存约 105 MB");
+                        worker.Command(ssl,cmd,joint,stop.Token);
+                        if(cmd==4) notify("独立任务完成，等待下一个任务");
+                        return;
+                    }
+                    if(cmd!=2 || !joint) return;
                     using (var local=Dial(IPAddress.Loopback,destination))
                     using (stop.Token.Register(local.Close)) {
                         local.NoDelay=true;
@@ -112,7 +128,12 @@ namespace LocalAICluster {
             while(!stop.IsCancellationRequested) {
                 try {
                     using(var tcp=listener.AcceptTcpClient())
-                    using(stop.Token.Register(tcp.Close)) Session(tcp);
+                    using(stop.Token.Register(tcp.Close)) {
+                        if(worker==null) Session(tcp);
+                        else if(Monitor.TryEnter(worker.Slot,1500)) {
+                            try {Session(tcp);} finally {Monitor.Exit(worker.Slot);}
+                        }
+                    }
                 } catch(Exception e) {
                     if(!stop.IsCancellationRequested) {
                         notify(e is AuthenticationException?"未通过身份核对，已拒绝连接":"连接已断开，可重新连接");

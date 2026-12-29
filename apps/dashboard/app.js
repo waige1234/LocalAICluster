@@ -60,7 +60,7 @@
       const api = async (name, params={}) => {
         const res = await fetch('/api/'+name, {method:'POST', cache:'no-store',
           credentials:'omit', redirect:'error',
-          signal:AbortSignal.timeout(name==='start_distributed_inference'?240000:75000),
+          signal:AbortSignal.timeout(name==='network_task'?650000:name==='start_distributed_inference'?240000:75000),
           headers:{'Content-Type':'application/json', Authorization:'Bearer '+key.value.trim()},
           body:JSON.stringify(params)});
         let data;
@@ -202,6 +202,65 @@
           ]),
         ],ready?h('span',{class:'offline'},'SmolLM2 135M'):null);
       };
+      const m=reactive({phone:false,laptop:false,usb:true,wan:false,wide:false,
+        phone_lan:'',laptop_lan:'',phone_wan:'',laptop_wan:'',prompt:'',code:'',info:'',result:null});
+      const peerName = n=>n==='phone'?'手机':'笔记本';
+      const check = (name,title,disabled=false)=>h('label',{class:'toggle'},[
+        h('input',{type:'checkbox',checked:m[name],disabled:disabled||state.busy,
+          onChange:e=>{m[name]=e.target.checked;m.result=null;}}),title]);
+      const field = (name,title,len=15)=>label(title,h('input',{value:m[name],maxlength:len,
+        disabled:state.busy,autocomplete:'off',onInput:e=>{m[name]=e.target.value.trim();m.result=null;}}));
+      const pair = action=>run(async()=>{
+        if(action==='forget'&&!window.confirm('解除本机与手机的网络配对？手机端请另行解除。')) return;
+        m.info='';
+        const data=await api('pair_network_phone',{action,code:m.code.replaceAll(' ','')});
+        m.info=data.desktop?'台式机识别码 '+data.desktop+'。请核对手机后填写手机本机码。':
+          data.paired?'已配对。请在手机上信任本机并启动节点。':'已解除网络配对。';
+        m.code='';
+      });
+      const dispatch = mode=>run(async()=>{
+        const names=['laptop','phone'].filter(n=>m[n]).map(peerName).join('、');
+        const title={probe:'检测连接',joint:'与台式机联合推理',independent:'自动选择一台独立推理'}[mode];
+        if(!window.confirm(names+' · '+title+'？'+(mode==='probe'?'':' 仅运行 SmolLM2 135M。首次独立任务会缓存约 105 MB 模型。失败最多重试两次。')+
+            (m.wan?' 允许使用 Tailscale，可能产生流量。':''))) return;
+        m.result=null;
+        const {phone,laptop,usb,wan,phone_lan,laptop_lan}=m;
+        m.result=await api('network_task',{mode,approved:true,phone,laptop,usb,wan,phone_lan,laptop_lan,
+          wide:wan&&m.wide,phone_wan:wan?m.phone_wan:'',laptop_wan:wan?m.laptop_wan:'',
+          prompt:mode==='probe'?'':m.prompt});
+      });
+      const network = r=>{
+        const locked=state.busy||r.loaded||r.busy||!(m.phone||m.laptop);
+        const result=m.result;
+        return section('mesh','network','多机调度',[
+          note('实测 USB 和局域网，优先选择传输快、延迟低的链路。无本地链路时可走私网。独立模式按线程、内存和延迟选一台，联合模式要求所选节点全部参与。'),
+          h('details',[h('summary','手机首次配对 · 请连接 USB 并解锁'),
+            div('runtime-actions',[btn('打开手机配对页',pair('open'),state.busy),
+              field('code','手机本机码',19),btn('核对并配对',pair('confirm'),state.busy),
+              btn('解除配对',pair('forget'),state.busy,'danger')]),m.info&&note(m.info)]),
+          div('runtime-actions',[check('laptop','笔记本'),check('phone','手机'),check('usb','允许 USB',!m.phone)]),
+          div('runtime-actions',[check('wan','允许 Tailscale 私网'),check('wide','允许跨网联合推理',!m.wan)]),
+          ...['laptop','phone'].filter(n=>m[n]).map(n=>div('fields',[
+            field(n+'_lan',peerName(n)+' · 局域网 IPv4'),m.wan&&field(n+'_wan',peerName(n)+' · 私网 IPv4')])),
+          note('不使用的地址留空。跨网联合需要双方同意、直连和低延迟。断线后重新检测并整次重算。'),
+          label('SmolLM2 135M · 最多生成 16 个 token',h('textarea',{rows:2,maxlength:400,
+            disabled:state.busy,value:m.prompt,onInput:e=>{m.prompt=e.target.value;}})),
+          div('runtime-actions',[btn('检测连接',dispatch('probe'),locked),
+            btn('独立任务',dispatch('independent'),locked||!m.prompt.trim(),'primary'),
+            btn('联合推理',dispatch('joint'),locked||!m.prompt.trim())]),
+          result&&div('latest',[
+            ...(result.links||[]).map(x=>note(peerName(x.peer)+' · '+x.via.toUpperCase()+' '+x.path+
+              ' · '+x.rtt_ms+' ms'+(x.up_mbps?' · 上行 / 下行 '+x.up_mbps+' / '+x.down_mbps+' Mbps':'')+(x.legacy?' · 旧版仅支持联合推理，资源未知':' · '+x.threads+' 线程 · '+x.memory+' MiB'+(x.joint?'':' · 仅独立')))),
+            result.offline?.length>0&&note('未连通或不符合条件 · '+result.offline.map(peerName).join('、')),
+            result.error&&h('p',{class:'error'},result.error),
+            result.attempts&&note('尝试 '+result.attempts+' 次 · '+result.failures.join(' / ')),
+            result.graphs&&note('GPU '+result.layers.gpu+' 层 · '+Object.entries(result.graphs).map(
+              ([k,v])=>peerName(k)+' '+result.layers[k]+' 层 / '+v+' 次计算').join(' · ')+
+              ' · '+result.decode_tps+' token/s'),
+            result.seconds&&note((result.cached?'命中节点缓存':'已传输模型')+' · '+result.seconds+' 秒'),
+            result.text&&h('pre',result.text)])
+        ]);
+      };
       const meter = (title, free, total) => div('metric', [
         h('span',title), h('strong',memory(free)), h('small','总量 '+memory(total)),
         Number.isFinite(free) && total>0 && h('meter',{max:total,value:free,'aria-label':title})]);
@@ -281,6 +340,7 @@
                 s.connected && history,
               ]),
               div('stack',[
+                s.connected && r.runtime?.mesh && network(r.runtime),
                 s.connected && controls(r.runtime),
                 section('submit','chip','独立推理',[
                   div('fields',[

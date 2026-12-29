@@ -98,11 +98,12 @@ class NodeService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val notification = Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_upload)
-            .setContentTitle("LocalAICluster · USB")
+            .setContentTitle("LocalAICluster · CPU")
             .setContentText("$duration · CPU × $count · $limit MiB")
             .setContentIntent(open)
             .setUsesChronometer(true)
             .addExtras(Bundle().apply {
+                for (key in listOf(LAN, WAN, JOINT)) putBoolean(key, intent.getBooleanExtra(key, false))
                 putInt(THREADS, count)
                 putInt(BUDGET, limit)
                 putBoolean(CONTINUOUS, continuous)
@@ -131,6 +132,12 @@ class NodeService : Service() {
         Thread({
             try {
                 System.loadLibrary("lac_worker")
+                val pin = intent.getStringExtra(DESKTOP)
+                if (pin != null) {
+                    val peer = Peer(this, count, limit, pin, intent.getBooleanExtra(LAN, false),
+                        intent.getBooleanExtra(WAN, false), intent.getBooleanExtra(JOINT, false))
+                    Thread({ try { peer.serve() } finally { main.post { stopSelf() } } }, "lac-peer").start()
+                }
                 runCpu(count)
             } finally {
                 main.post { stopSelf() }

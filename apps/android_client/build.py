@@ -21,8 +21,8 @@ ET.register_namespace("android", ANDROID[1:-1])
 def executable_manifest() -> bytes:
     root = ET.parse(NATIVE / "AndroidManifest.xml").getroot()
     root.set("package", "org.localaicluster.worker.standby")
-    root.set(ANDROID + "versionCode", "3")
-    root.set(ANDROID + "versionName", "0.3.0-dev")
+    root.set(ANDROID + "versionCode", "4")
+    root.set(ANDROID + "versionName", "0.4.0-dev")
     application = root.find("application")
     application.set(ANDROID + "label", "LocalAICluster 常驻版")
     application.set(ANDROID + "allowBackup", "false")
@@ -82,7 +82,7 @@ def build(sdk: Path, jdk: Path, gradle: Path, work: Path) -> None:
     run(java, "-cp", gradle / "lib/*", "org.jetbrains.kotlin.cli.jvm.K2JVMCompiler",
         "-no-stdlib", "-no-reflect", "-jvm-target", "1.8",
         "-classpath", os.pathsep.join(map(str, (android, stdlib))),
-        "-d", "classes.jar", NATIVE / "Budget.kt", NATIVE / "NodeService.kt", NATIVE / "NodeActivity.kt")
+        "-d", "classes.jar", NATIVE / "Peer.kt", NATIVE / "Budget.kt", NATIVE / "NodeService.kt", NATIVE / "NodeActivity.kt")
 
     def include_worker(archive: zipfile.ZipFile, folder: str) -> None:
         archive.write(work / libname, f"{folder}/arm64-v8a/{libname}")

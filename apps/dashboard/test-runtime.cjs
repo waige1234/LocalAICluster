@@ -51,6 +51,12 @@ global.fetch = async (path, options) => {
       runtime.loaded=true;
       runtime.threads=body.threads;
       return response({loaded:true,threads:body.threads});
+    case 'network_task':
+      mutations.push(method);
+      assert.equal(body.mode,'probe');
+      assert.ok(body.approved && body.phone && body.usb);
+      assert.ok(!body.wan && !body.wide && !body.laptop && !body.prompt);
+      return response({links:[{peer:'phone',via:'usb',path:'',threads:2,memory:1024,rtt_ms:2,joint:true}]});
     case 'benchmark_node':
       mutations.push(method);
       assert.deepEqual(body,{});
@@ -179,5 +185,17 @@ async function click(title) {
   assert.ok(find('p','已撤销此手机'));
   assert.ok(button('USB 联合测试').props.disabled);
   assert.equal(button('撤销 USB 登记'),undefined);
+  runtime.mesh=true;
+  await click('刷新概览');
+  assert.ok(button('检测连接').props.disabled);
+  find('label','手机').children[0].props.onChange({target:{checked:true}});
+  assert.ok(button('联合推理').props.disabled);
+  approved=false;
+  await click('检测连接');
+  assert.equal(mutations.at(-1),'revoke_usb');
+  approved=true;
+  await click('检测连接');
+  assert.equal(mutations.at(-1),'network_task');
+  assert.ok(find('p','手机 · USB'));
   console.log('Dashboard lifecycle, limits, USB registration and revocation fixtures passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -2,6 +2,14 @@
 
 Target design. See STATUS for implemented scope.
 
+### Integrated network jobs
+
+The authenticated local dashboard exposes two additional operator methods when launched with `--mesh`. They are absent from the MCP tool list. No job runs on startup. The dispatcher serializes with the other sample controls. It reads protected Windows identity material, loads a password-encrypted temporary client key into TLS and removes the temporary file. Each connection validates a full certificate digest and validity period before application traffic. Android keeps the signing key in Android Keystore. The phone and Windows pins remain separate from the registry. A stable UUID derived from each pin deduplicates links.
+
+The node gateway listens on a selected private interface and optionally a Tailscale address. Android uses a separate loopback TLS endpoint for USB. Control requests sample headroom and exchange a bounded test block. An independent request permits a single known model digest, bounded input and response frames, and no tool execution. The first request seeds the local model cache. A joint request bridges one fixed loopback RPC worker. A single worker slot prevents concurrent network jobs per node. Windows uses a shared memory-limited Job Object. Android uses a foreground-service process with a PSS guard. Old local USB ports remain trusted-device surfaces.
+
+The host compares live routes and budgets for the pinned sample, then runs remote-only decoding or starts a fresh CUDA service with local RPC bridges. Only typed placement data is collected from the server log stream. A graph meter and model allocations verify every participant. The host reopens channels for each operation and retries whole generations at most twice. No output is streamed to the user until validation. See [policy and limitations](MESH.md).
+
 Three-device comparisons use one local CUDA process. The first local RPC route leads to the paired Windows app. The second goes through a device-scoped ADB forward to the foreground Android worker. Direct peer collectives remain disabled. Separate short-lived IPv4 loopback meters parse only fixed command headers, count completed graph requests and bytes in each direction, and forward payloads without recording them. They add overhead. Remote ordinals in buffer names are local to each server, so resolve both endpoints before attributing memory. Dashboard summaries exclude incomplete and short runs. A foreground notification alone cannot establish liveness.
 
 Windows Capacity.cs and the Android Budget.kt policy size the CPU process locally at launch. Free RAM, commit headroom, thermal state and CPU availability have platform-specific meanings. A recommendation never grants access or changes a running model. These controls do not negotiate cluster capacity or alter the upstream RPC memory query. The scheduler must not assume all system memory is available to a worker.

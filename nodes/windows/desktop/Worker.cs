@@ -9,7 +9,7 @@ using System.Runtime.InteropServices;
 using System.ComponentModel;
 
 namespace LocalAICluster {
-    sealed class Worker : IDisposable {
+    sealed partial class Worker : IDisposable {
         [DllImport("kernel32.dll", SetLastError=true)] static extern IntPtr CreateJobObject(IntPtr attributes, string name);
         [DllImport("kernel32.dll", SetLastError=true)] static extern bool AssignProcessToJobObject(IntPtr job, IntPtr proc);
         [DllImport("kernel32.dll", SetLastError=true)] static extern bool SetInformationJobObject(IntPtr job,int cls,IntPtr info,int length);
@@ -80,6 +80,7 @@ namespace LocalAICluster {
             if (!Environment.Is64BitProcess || !IsProcessorFeaturePresent(38))
                 throw new InvalidOperationException("需要支持 SSE4.2 的 Windows x64 电脑。");
             if (threads<1 || threads>Capacity.Cores || memoryMiB<512) throw new ArgumentException();
+            this.threads=threads; memory=memoryMiB; home=root;
             Port=FreePort();
             try {
                 dir=Path.Combine(root,"run-"+Guid.NewGuid().ToString("N"));
@@ -89,8 +90,8 @@ namespace LocalAICluster {
                 using(var file=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None))
                     input.CopyTo(file);
                 job=CreateJobObject(IntPtr.Zero,null);
-                var lim=new Limits { Flags=0x2000 | 0x100 | 8, Processes=1,
-                    ProcessMemory=(UIntPtr)((ulong)memoryMiB<<20) };
+                var lim=new Limits { Flags=0x2000 | 0x200 | 8, Processes=2,
+                    JobMemory=(UIntPtr)((ulong)memoryMiB<<20) };
                 int size=Marshal.SizeOf(lim);
                 IntPtr data=Marshal.AllocHGlobal(size);
                 try {
@@ -121,7 +122,7 @@ namespace LocalAICluster {
             }
             if(path!=null) {
                 for(int i=0;i<6;i++) {
-                    try { File.Delete(path); Directory.Delete(dir,false); break; }
+                    try { File.Delete(Path.Combine(dir,"LocalAICluster.Task.exe")); File.Delete(path); Directory.Delete(dir,false); break; }
                     catch(IOException) {Thread.Sleep(80);}
                     catch(UnauthorizedAccessException) {Thread.Sleep(80);}
                 }

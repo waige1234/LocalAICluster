@@ -1,5 +1,31 @@
 # Verification
 
+### Multi-link preview acceptance
+
+Use the project Python environment. Run `python -m unittest discover -s tests -v`, both dashboard scripts under Node, and the Windows checks and Android build described in the platform guides. The local run enabled the authorized CUDA sample. Of 92 Python checks, 90 passed and 2 were skipped. Both Vue scripts passed. The Windows self-test returned 0 and the APK signature verified. The optional legacy SSH worker and USB staging tests need exclusive ports already held by the paired client and standby worker. They were skipped to preserve those sessions. The old SSH listener was waiting 13.5 s for an unnecessary FQDN lookup on a machine with VPN networking. Disabling that lookup for the already-disabled GSS mechanism fixed both five-second readiness failures.
+
+| Scope | Result |
+|---|---|
+| New Windows host to physical paired legacy laptop, private LAN | Three fresh 8-token joint requests returned the expected Paris response. Host GPU 30 layers and remote CPU 1 layer. Each request had 8 remote generation graph calls. Startup 3.47–4.09 s, median decode 24.0 token/s. CPU and RAM estimates unavailable on this older provider. |
+| Interrupted physical LAN load | Aborted this test's TLS stream during model upload. Attempt one failed. The same task reconnected, reloaded and answered correctly on attempt two, with 8 laptop graph calls. No router or adapter changes. |
+| Physical screen-off baseline | Existing paired laptop and previous continuous USB APK. One 4-token check used 28/2/1 layers, both peers executed 4 generation graphs, TTFT 200 ms and decode 17.64 token/s. This is separate from the new APK. |
+| Physical Android CPU, new decoder | Staged a temporary NDK ARM64 test entry point compiled with the shared generate.cpp, using the existing checksummed ADB session and thermal guard. Three 8-token Paris checks passed on two threads. Sampled peak up to 176664 KiB, thermal state 0. Fixture removed. This did not test Kotlin TLS or APK enrollment. |
+| New local Windows binaries | Standalone self-test, Windows Forms, TLS rejection, paired CPU checks and cleanup passed. Two isolated Windows providers on the same host exercised the real dispatcher, cached and uncached independent inference, and GPU joint inference with 27/2/2 layers and 8 generation graphs on each peer. Aborting the first independent TLS transport resulted in a successful second attempt through the authenticated dashboard API. No physical phone or WAN attribution for this fixture. |
+| APK, AAR and UI | SDK 36, JDK 17, NDK 27.2.12479018. JNI ARM64 link, APK v3 signature, AAR, Vue and UTS build checks passed. Custom Android runtime not exercised. |
+| Remaining | New laptop provider on another machine, updated phone service on USB and Wi-Fi, physical path switch, actual tailnet login, direct and relayed WAN, sustained load and multi-day standby remain open. Synthetic tests only for overlay membership, direct/relay decisions and independent cross-route retry. |
+
+After [setup](MESH.md) and current operator approval, these commands use hidden IPv4 inputs, never log answers and check a fixed 8-token response and per-peer compute in joint mode. Check reported routes. Do not pass WAN flags without separate consent.
+
+```powershell
+python -m benchmark.network probe --routes laptop-lan phone-lan usb
+python -m benchmark.network independent --routes phone-lan --approve-smol --repeat 3
+python -m benchmark.network joint --routes laptop-lan phone-lan usb --approve-smol --repeat 3
+python -m benchmark.network independent --routes laptop-wan --allow-wan --approve-smol
+python -m benchmark.network joint --routes phone-wan --allow-wan --allow-wan-joint --approve-smol
+```
+
+For physical WAN evidence put the devices on different external networks. First check independent generation on each. Verify path snapshots, repeat on a direct path, and require the joint gate to reject relay or slow paths. For a switching test interrupt only the authorized job's link and verify the second attempt's route, prompt outcome and graph counts. Record delayed or incomplete results separately.
+
 ### Physical desktop, Windows laptop and Android phone
 
 The desktop used a single pinned CUDA server and SmolLM2 135M Instruct Q4_K_M, context 512, greedy decoding, seed 42, no prompt cache and no explicit warmup. The laptop was connected through the paired Windows EXE. Its operator reported approximately 11 threads and 21248 MiB. This is consistent with the new version but does not verify the state of its automatic checkbox. The phone notification confirmed two threads, 4224 MiB and continuous mode. Android returned no CPU headroom. The app used the conservative fallback. Node budgets and model placement are distinct. Default placement uses upstream device memory reports, which may exceed process limits.

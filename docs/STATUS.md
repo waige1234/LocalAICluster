@@ -2,6 +2,15 @@
 
 Development preview. Read AGENTS.md and [roadmap](ROADMAP.md) first. Check git status, compare origin/main, then read [tests](TESTING.md) and private reports. Do not reuse previous pairing or backend permissions.
 
+## Active checkpoint · Multi-link preview
+
+Read [setup](MESH.md) and [evidence](TESTING.md). The network controller integrates operator-approved tasks through the dashboard. Host-to-laptop LAN joint inference and recovery after an active transfer interruption passed on the earlier provider. New Windows executables passed local CPU and CUDA integration. The shared ARM64 decoder passed on hardware. The new APK and AAR build passed. Continue from the following open items.
+
+1. Install the development-signed standby update after unlock and user approval. Verify both codes, user-started notification and real USB plus Wi-Fi operation. Check the phone shares an IPv4 subnet for direct LAN.
+2. Replace the laptop provider and verify capacity reads, first model transfer, cache reuse, node stop, reconnect and both modes. Keep any retained pairing unless authorized to revoke it.
+3. The host VPN service is installed but awaits operator login. Authenticate each device to the same private network. Test an actual separate uplink, direct and relay detection, rejection gates, resource use and failover. Never publish status JSON.
+4. Check long runs, device pressure, calibration across links, address changes, discovery and packaging. No stable release. Earlier snapshots below describe the state when those tests ran.
+
 |Stage|Verified|Open|
 |---|---|---|
 |0|Private inventory, existing SDKs, CUDA kernel, authorized USB and public Git sync|Recheck capacity on each machine|
@@ -18,7 +27,7 @@ Development preview. Read AGENTS.md and [roadmap](ROADMAP.md) first. Check git s
 Next, evaluate multi-day standby and sustained loads separately on authorized hardware. Check an actual handshake before scheduling. A retained notification may coexist with a frozen process.
 
 1. On the next authorized hardware session, use the [Windows EXE](WINDOWS_NODE.md) to check active interruption, task failure, clean reload and operator revocation. Only revoke a retained pair with permission.
-2. Re-test actual disconnect, pairing and recovery across USB and Wi-Fi. Keep raw RPC on loopback and WAN joint inference disabled.
+2. Re-test actual disconnect, pairing and recovery across USB and Wi-Fi. Keep raw RPC on loopback and WAN joint inference disabled by default.
 3. Expand the UI with operator-only management. Keep the native wrapper and custom-base tests separate. Verify remote CI and licenses before packaging. No release has been cut.
 
 ## Local state
@@ -45,6 +54,6 @@ The expired SSH invitation is retired for normal use. The private unsigned build
 
 Windows desktop sensing, manual override and auto-sized CPU self-test passed. The new Android package was installed alongside the original. Live memory changed the recommendation on the phone. CPU headroom was unavailable, and the UI correctly showed the fallback. Automatic mode was restored with no worker or model started. At that point no updated hardware inference test had run.
 
-## Latest checkpoint · Three-device inference and persistent standby
+## Earlier checkpoint · Three-device inference and persistent standby
 
 The [matched six-profile run](TESTING.md) completed. Phone standby, clean reconnect after idle and both remote graph paths passed. The Android app runs until the operator stops it, a guard triggers or the OS intervenes. The user requested leaving it waiting after this test. Never infer new authorization from this state. Hardware acceptance for days of operation, memory pressure, interruptions and thermal stress is still open. The earlier automatic APK uses a different package and a mandatory timer. Only the new standby package supports continuous operation.

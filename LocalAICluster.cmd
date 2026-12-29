@@ -14,7 +14,7 @@ if not exist "apps\dashboard\node_modules\vue\dist\vue.global.prod.js" (
 )
 echo Open http://127.0.0.1:8765/ and use the temporary credential in .private\dashboard.key.
 echo Press Ctrl+C to stop. No models are loaded automatically.
-"%PY%" -B -X utf8 -m api.web
+"%PY%" -B -X utf8 -m api.web --mesh
 set "result=%errorlevel%"
 popd
 exit /b %result%

@@ -45,13 +45,25 @@ def prepare():
                     "-DCMAKE_POLICY_DEFAULT_CMP0091=NEW",
                     "-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded", *opts], check=True)
     subprocess.run(["cmake", "--build", output, "--clean-first", "--parallel", "3",
-                    "--target", "ggml-rpc-server"], check=True)
+                    "--target", "ggml-rpc-server", "llama"], check=True)
+    build_task()
     if str(ROOT).lower().encode() in (output / "bin/ggml-rpc-server.exe").read_bytes().lower():
         raise RuntimeError("Native artifact contains private build path")
     deps = subprocess.check_output(["dumpbin", "/dependents", output / "bin/ggml-rpc-server.exe"])
     libraries = {row.strip().upper() for row in deps.splitlines() if row.upper().endswith(b".DLL")}
     if not libraries or libraries - {b"ADVAPI32.DLL", b"KERNEL32.DLL", b"WS2_32.DLL"}:
         raise RuntimeError("Unexpected native runtime dependency")
+
+
+def build_task():
+    src = ROOT / "desktop" / ("llama.cpp-" + REV)
+    out = ROOT / "desktop/build"
+    ggml = out / "ggml/src"
+    subprocess.run(["cl", "/nologo", "/MT", "/O2", "/EHsc", "/std:c++17",
+                    "/I", src / "include", "/I", src / "ggml/include",
+                    ROOT.parent / "nodes/generate.cpp", "src/llama.lib", ggml / "ggml.lib",
+                    ggml / "ggml-base.lib", ggml / "ggml-cpu.lib", ggml / "ggml-rpc/ggml-rpc.lib",
+                    "ws2_32.lib", "advapi32.lib", "/Fe:bin/task.exe"], cwd=out, check=True)
 
 
 if __name__ == "__main__":

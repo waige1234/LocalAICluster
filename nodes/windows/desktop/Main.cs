@@ -13,7 +13,7 @@ using System.Windows.Forms;
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly: AssemblyTitle("LocalAICluster Windows 节点")]
 [assembly: AssemblyProduct("LocalAICluster")]
-[assembly: AssemblyVersion("0.2.0.0")]
+[assembly: AssemblyVersion("0.4.0.0")]
 
 namespace LocalAICluster {
     static class Program {
@@ -50,7 +50,9 @@ namespace LocalAICluster {
         readonly TextBox address;
         readonly NumericUpDown threads,cap;
         readonly Capacity capacity=new Capacity();
-        readonly CheckBox auto;
+        readonly CheckBox auto,wan,wide;
+        Link overlay;
+        IPAddress tunnel;
         readonly Label cpuInfo,ramInfo,advice;
         bool ReadyToRun {
             get {return capacity.Ready && cap.Value<=capacity.Limit;}
@@ -91,7 +93,7 @@ namespace LocalAICluster {
             MaximizeBox=false;
             AutoScaleDimensions=new SizeF(96,96);
             AutoScaleMode=AutoScaleMode.Dpi;
-            ClientSize=new Size(604,584);
+            ClientSize=new Size(604,619);
             var top=Place(new Panel{BackColor=navy},this,0,0,604,87);
             Line(top,"LocalAICluster",24,13,245,37,Color.White,17,true);
             Line(top,"Windows 节点   /   CPU",26,47,255,26,Color.LightSteelBlue);
@@ -129,8 +131,11 @@ namespace LocalAICluster {
                     catch(IOException) {state.Text="未能删除配对记录，请检查账户权限";}
                 }
             });
-            Line(this,"仅用于可信局域网。关闭窗口会停止节点，保留配对。",24,535,463,32,muted,9);
-            var licenses=Place(new LinkLabel{Text="软件许可",LinkColor=blue,TextAlign=ContentAlignment.MiddleRight},this,475,535,103,32);
+            wan=Place(new CheckBox{Text="同时启用 Tailscale 私网",ForeColor=blue},this,26,531,252,33);
+            wide=Place(new CheckBox{Text="允许跨网联合推理（高流量）",ForeColor=blue},this,283,531,298,33);
+            wan.CheckedChanged+=(s,e)=>ControlsState();
+            Line(this,"独立任务首次缓存约 105 MB。多机调度请打开主控台。",24,569,463,32,muted,9);
+            var licenses=Place(new LinkLabel{Text="软件许可",LinkColor=blue,TextAlign=ContentAlignment.MiddleRight},this,475,569,103,32);
             licenses.LinkClicked+=(s,e)=>Notices();
             auto.CheckedChanged+=(s,e)=>ControlsState();
             cap.ValueChanged+=(s,e)=>{if(!auto.Checked) RefreshState();};
@@ -178,12 +183,33 @@ namespace LocalAICluster {
             if(!idle) {node.BackColor=provide?Color.LightSteelBlue:light;host.BackColor=provide?light:Color.LightSteelBlue;}
             else {node.BackColor=provide?navy:light;host.BackColor=provide?light:navy;}
             auto.Enabled=idle && provide;
+            wan.Enabled=idle && provide && identity.Peer.Length>0;
+            wide.Enabled=wan.Enabled && wan.Checked;
+            if(idle && !wan.Enabled) wan.Checked=false;
+            if(idle && !wide.Enabled) wide.Checked=false;
             threads.Enabled=cap.Enabled=idle && provide && !auto.Checked;
             reset.Enabled=idle && identity.Peer.Length>0;
             start.Text=link!=null?(provide?"停止节点":"断开连接"):(provide?"启动节点":"连接并验证");
             RefreshState();
         }
+        void RefreshOverlay() {
+            if(!provide || worker==null || !wan.Checked || link==null) return;
+            try {
+                var ip=NetworkInterface.GetAllNetworkInterfaces().Where(n=>n.OperationalStatus==OperationalStatus.Up &&
+                    (n.Name=="Tailscale" || n.Description.StartsWith("Tailscale",StringComparison.OrdinalIgnoreCase)))
+                    .SelectMany(n=>n.GetIPProperties().UnicastAddresses).Select(u=>u.Address).FirstOrDefault(Link.Tail);
+                if(overlay!=null && !tunnel.Equals(ip)) {overlay.Dispose();overlay=null;}
+                if(overlay==null && ip!=null) {
+                    int revision=generation;
+                    overlay=new Link(identity,true,ip,worker.Port,Link.Service,c=>false,
+                        text=>Post(revision,()=>state.Text=text),cpu:worker,vpn:true,allowJoint:wide.Checked);
+                    tunnel=ip;
+                }
+                wan.Text=overlay==null?"等待 Tailscale 连接":"私网 "+ip;
+            } catch(Exception) {wan.Text="私网连接失败，重试中";}
+        }
         void RefreshState() {
+            RefreshOverlay();
             if(worker!=null && !worker.Alive) {End("CPU 进程已退出，请检查内存上限后重试");return;}
             cpuInfo.Text="本机 CPU  "+Capacity.Cores+" 逻辑核   ·   "+capacity.Activity;
             ramInfo.Text="内存 (MiB)   可用 "+capacity.Free+" / "+capacity.Total+"     可提交 "+capacity.Commit+"     预留 "+capacity.Reserve;
@@ -266,7 +292,7 @@ namespace LocalAICluster {
                 if(provide) worker=new Worker(root,count,(int)cap.Value);
                 identity.Settings(provide,ip,count);
                 var current=link=new Link(identity,provide,ip,provide?worker.Port:Link.HostPort,Link.Service,
-                    code=>Confirm(revision,code),text=>Post(revision,()=>state.Text=text));
+                    code=>Confirm(revision,code),text=>Post(revision,()=>state.Text=text),cpu:worker);
                 state.Text=provide?"节点已启动，等待台式机连接":"正在连接，请留意两端的配对提示…";
                 ControlsState();
                 if(!provide) {
@@ -284,6 +310,8 @@ namespace LocalAICluster {
         }
         void End(string message) {
             stopping=true; ++generation;
+            if(overlay!=null) {overlay.Dispose();overlay=null;}
+            wan.Text="同时启用 Tailscale 私网";
             if(link!=null) {link.Dispose();link=null;}
             if(worker!=null) {worker.Dispose();worker=null;}
             ControlsState();state.Text=message;

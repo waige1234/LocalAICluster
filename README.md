@@ -6,6 +6,10 @@ Run a small GGUF locally or put part of the same model on a trusted Android CPU.
 
 **Measured example.** With SmolLM2 135M Q4_K_M, the desktop GPU decoded about 738 tokens/s alone. The default USB split assigned 18 layers to the GPU and 13 to a phone, yielding about 34 tokens/s. Use local inference for this workload. The experiment proves placement and computation across devices. Larger models need new measurements.
 
+## Network scheduling preview
+
+Launch `LocalAICluster.cmd` on the prepared Windows host and open **多机调度**. [Pair and configure the workers](docs/MESH.md) before sending the pinned sample. The host measures approved USB and on-link LAN routes and can use an explicitly enabled Tailscale network. An independent job executes on one remote CPU. Joint mode checks actual graph work on every selected peer. A lost connection triggers bounded whole-request retries. [See the acceptance matrix](docs/TESTING.md) for physical results and outstanding phone and WAN checks.
+
 ## Three-device inference
 
 [Compare the six measured configurations](docs/TESTING.md). The latest [Android standby app](docs/ANDROID_CLIENT.md) provides user-started visible continuous operation and an optional timed mode. With the paired Windows worker and the authorized phone already active, run `python -m benchmark.trio trio` for the default split. The desktop, laptop and phone received 10, 15 and 6 layers. Both remote links performed graph operations. The small sample remained faster on local CUDA. Multi-day availability remains unverified.

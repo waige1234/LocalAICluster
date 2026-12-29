@@ -2,6 +2,10 @@
 
 Two local build outputs share a single Kotlin activity and service. The **native test APK** is for device acceptance. The **uni-app project** launches the same activity through a UTS bridge and carries the worker AAR into a custom base build. The Vue bundle alone cannot run a native Android service.
 
+## Network preview
+
+See [phone enrollment and usage](MESH.md). The v4 build adds a Kotlin mutual TLS service, an Android Keystore identity and a shared native CPU decoder. The APK uses the existing standby application ID and development signer. Network service requires explicit local approval. Only the native test APK is targeted by USB enrollment. Validate the custom uni-app base separately.
+
 ## Build offline on Windows
 
 Use the project's Windows Python environment with the pinned pywin32 dependency. Start with the [ARM64 build](ANDROID_USB.md) to produce the pinned static ggml CPU and RPC libraries. Supply the installed Android SDK, JDK 17, unpacked Gradle 8.7 and HBuilderX roots in your **current shell**. Gradle's Kotlin compiler and stdlib 1.9.22 are used directly, avoiding plugin downloads. The SDK needs Android platform 36 (target 35, minimum 29), Build Tools 35.0.1, NDK 27.2.12479018 and CMake 4.1.1.
@@ -34,6 +38,6 @@ A device can freeze the worker despite a foreground notification. Use a bounded 
 
 Local build checks passed for the JNI export, ELF ARM64 ABI, AAR classes, DEX service, ZIP integrity, APK v3 signature and zipalign. Installed HBuilderX compiler 4.36 built the Vue 3 bundle and UTS Kotlin output with the same AAR bytes. It emitted a stale Browserslist data warning. No update was installed.
 
-Build verification covers neither the installed service nor custom base acceptance. See [current status](STATUS.md) for separate device checks. On a dedicated test device verify permission denial, the visible notification, USB RPC inference, timer and stop action, thermal/memory responses and process cleanup. Retain private evidence. Remaining work includes explicit peer registration and revocation, connection loss detection independent of charging, signed control heartbeat, Wi-Fi/WAN transport selection, thermal throttling, service logs and release signing.
+Build verification covers neither the installed service nor custom base acceptance. See [current status](STATUS.md) for separate device checks. On a dedicated test device verify permission denial, the visible notification, USB RPC inference, timer and stop action, thermal/memory responses and process cleanup. Retain private evidence. Remaining device acceptance includes network enrollment and revocation, connection loss detection independent of charging, Wi-Fi/WAN selection, thermal throttling, service logs and release signing.
 
 For physical verification, start the installed node on the phone and run python -m benchmark.app with the project interpreter and CUDA build. It checks an existing foreground service and uses the original device forward. See TESTING.md for observations.

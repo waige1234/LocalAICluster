@@ -2,6 +2,8 @@
 from contextlib import contextmanager
 from http.client import HTTPConnection
 import os
+import re
+from threading import Thread
 from pathlib import Path
 import secrets
 import socket
@@ -54,16 +56,35 @@ def flags(mode, port, cpu=False, gpu_parts=None):
     raise ValueError("Invalid mode")
 
 
+def _placement(stream, lines):
+    # Drain without persisting request logs. Keep only typed placement fields.
+    fields = re.compile(rb"using device RPC\d+ \(127\.0\.0\.1:\d+\)|"
+                        rb"layer\s+\d+ assigned to device (?:CUDA|RPC)\d+|"
+                        rb"(?:CUDA\d+|RPC\d+\[127\.0\.0\.1:\d+\]) "
+                        rb"(?:model|KV|compute) buffer size\s*=\s*[\d.]+ MiB")
+    with stream:
+        while row := stream.readline(65536):
+            item = fields.search(row)
+            if item and len(lines) < 256:
+                lines.append(item[0].decode("ascii"))
+
+
 @contextmanager
 def child(command, log):
     env = {k: v for k, v in os.environ.items()
            if not k.startswith(("LLAMA_", "GGML_", "MTMD_"))}
     env["GGML_RPC_DEBUG"] = "2"
     env["GGML_RPC_NO_COMM"] = "1"
-    log.parent.mkdir(exist_ok=True, parents=True)
-    with log.open("wb") as sink:
+    placement = isinstance(log, list)
+    if not placement:
+        log.parent.mkdir(exist_ok=True, parents=True)
+    from contextlib import nullcontext
+    with (nullcontext(subprocess.PIPE) if placement else log.open("wb")) as sink:
         process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=sink,
                                    stderr=subprocess.STDOUT, env=env)
+        if placement:
+            pump = Thread(target=_placement, args=(process.stdout, log), daemon=True)
+            pump.start()
         try:
             yield process
         finally:
@@ -74,6 +95,8 @@ def child(command, log):
                 except subprocess.TimeoutExpired:
                     process.kill()
                     process.wait(timeout=4)
+            if placement:
+                pump.join(5)
 
 
 @contextmanager
