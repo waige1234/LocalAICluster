@@ -1,4 +1,4 @@
-"""Bounded local runtime with one optional, already secured RPC peer."""
+"""Bounded local runtime with up to two already secured RPC peers."""
 from contextlib import contextmanager
 from http.client import HTTPConnection
 import os
@@ -20,6 +20,18 @@ def free_port():
 
 
 def flags(mode, port, cpu=False, gpu_parts=None):
+    if mode == "trio":
+        if (cpu or type(port) is not tuple or len(port) != 2 or
+                any(type(p) is not int or not 1024 <= p <= 65535 for p in port)
+                or port[0] == port[1]):
+            raise ValueError("Three-device runs require two distinct local forwards and CUDA")
+        options = ["--rpc", ",".join(f"{LOCAL}:{p}" for p in port),
+                   "--split-mode", "layer", "-ngl", "99", "--device", "CUDA0,RPC0,RPC1"]
+        if gpu_parts is not None:
+            if type(gpu_parts) is not int or not 1 <= gpu_parts <= 28:
+                raise ValueError("Expected 1..28 GPU parts")
+            options += ["--tensor-split", f"{gpu_parts},1,1"]
+        return options
     if gpu_parts is not None and (
         mode != "joint" or cpu or type(gpu_parts) is not int or not 1 <= gpu_parts <= 30
     ):

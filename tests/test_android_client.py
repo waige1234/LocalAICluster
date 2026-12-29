@@ -25,7 +25,7 @@ class AndroidClientTests(unittest.TestCase):
 
     def test_apk_exports_only_launcher(self):
         root = ET.fromstring(executable_manifest())
-        self.assertEqual(root.get("package"), "org.localaicluster.worker.auto")
+        self.assertEqual(root.get("package"), "org.localaicluster.worker.standby")
         application = root.find("application")
         self.assertEqual(application.get(ANDROID + "allowBackup"), "false")
         self.assertEqual([node.tag for node in application if node.get(ANDROID + "exported") == "true"],

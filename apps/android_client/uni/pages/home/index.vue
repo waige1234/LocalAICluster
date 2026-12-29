@@ -7,7 +7,7 @@
       <text class="detail">使用数据线接入可信电脑，确认 USB 调试授权。打开节点控制页后，可设置 CPU 线程和内存上限。</text>
       <button @click="open">打开节点控制页</button>
     </view>
-    <text class="detail">单次运行最多 90 秒。可通过系统通知停止。Wi-Fi 与公网接入尚未启用。</text>
+    <text class="detail">支持持续运行和 90 秒测试。请保持供电，可通过系统通知停止。Wi-Fi 与公网接入尚未启用。</text>
   </view>
 </template>
 <script setup>

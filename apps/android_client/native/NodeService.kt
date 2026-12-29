@@ -11,6 +11,8 @@ import android.os.Process
 internal const val CHANNEL = "lac_usb_worker"
 internal const val NOTIFICATION = 7052
 internal const val STOP = "org.localaicluster.worker.STOP"
+internal const val CONTINUOUS = "continuous"
+internal const val STARTED_AT = "elapsedStart"
 internal const val THREADS = "threads"
 internal const val BUDGET = "softBudgetMiB"
 
@@ -85,15 +87,27 @@ class NodeService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        val continuous = intent.getBooleanExtra(CONTINUOUS, false)
+        val duration = if (continuous) "持续运行" else "90 秒测试"
         started = true
+        val open = PendingIntent.getActivity(this, 0,
+            Intent(this, NodeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val stop = PendingIntent.getService(this, 0,
             Intent(this, NodeService::class.java).setAction(STOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val notification = Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_upload)
             .setContentTitle("LocalAICluster · USB")
-            .setContentText("CPU × $count · $limit MiB · 最多运行 90 秒")
-            .addExtras(Bundle().apply { putInt(THREADS, count); putInt(BUDGET, limit) })
+            .setContentText("$duration · CPU × $count · $limit MiB")
+            .setContentIntent(open)
+            .setUsesChronometer(true)
+            .addExtras(Bundle().apply {
+                putInt(THREADS, count)
+                putInt(BUDGET, limit)
+                putBoolean(CONTINUOUS, continuous)
+                putLong(STARTED_AT, SystemClock.elapsedRealtime())
+            })
             .setOngoing(true)
             .addAction(Notification.Action.Builder(null, "停止", stop).build())
             .build()
@@ -102,7 +116,7 @@ class NodeService : Service() {
         } else {
             startForeground(NOTIFICATION, notification)
         }
-        main.postDelayed({ stopSelf() }, 90000)
+        if (!continuous) main.postDelayed({ stopSelf() }, 90000L)
         main.post(object : Runnable {
             override fun run() {
                 val pssMiB = Debug.getPss() / 1024

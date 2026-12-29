@@ -15,7 +15,9 @@ global.fetch = async (path, opts) => {
     list_cluster_nodes:{nodes:[{node_id:'fixture',online:true,links:[{link:'USB',online:true}]}]},
     get_cluster_resources:{ram_available:2**30,ram_total:2**31,vram_free:null,vram_total:null,
       benchmarks:[{host:'cuda',link:'laptop',mode:'joint',gpu_parts:7,local:28,remote:3,
-                   decode_tps:20,ttft_ms:70,seconds:0.8}]},
+                   decode_tps:20,ttft_ms:70,seconds:0.8},
+                   {host:'cuda',link:'trio',gpu_parts:18,local:28,laptop:2,phone:1,
+                   decode_tps:22,ttft_ms:85,seconds:0.81}]},
     list_inference_engines:{engines:[{engine:'fixture',mode:'independent'}]},
     list_models:{models:[{id:'unit'}]},
     submit_task:{task_id:'test',status:'queued'},
@@ -56,6 +58,8 @@ async function click(text) {
   query('input').props.onInput({target:{value:'fixture'}});
   await click('连接');
   query('b','GPU + 笔记本 · 7∶1');
+  query('b','三机联合 · 18∶1∶1');
+  query('small','GPU 28 层 · 笔记本 2 层 · 手机 1 层');
   query('textarea').props.onInput({target:{value:'test'}});
   await click('提交任务');
   await click('取消任务');

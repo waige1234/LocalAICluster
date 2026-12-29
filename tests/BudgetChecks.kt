@@ -7,7 +7,7 @@ fun main() {
     check(cool.accepts(8, 2048) && !cool.accepts(9, 2048))
     check(!cool.accepts(8, cool.limit + 1))
     check(Budget(8, 8192, 4000, 800, 0, false, 25f).threads == 2)
-    check(Budget(8, 8192, 4000, 800, 0, false, null).threads == 6)
+    check(Budget(8, 8192, 4000, 800, 0, false, null).threads == 2)
     check(Budget(8, 8192, 4000, 800, 1, false, 98f).threads == 4)
     check(Budget(8, 8192, 4000, 800, 0, true, 98f).maxThreads == 4)
     check(Budget(1, 2048, 1900, 400, 0, false, 0f).threads == 1)

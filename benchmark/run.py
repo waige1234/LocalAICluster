@@ -19,8 +19,10 @@ REPORTS = ROOT / "reports"
 PROMPT = "The capital of France is"
 
 
-def completion(port, key):
-    payload = dict(prompt=PROMPT, temperature=0, seed=42, n_predict=16,
+def completion(port, key, tokens=16):
+    if type(tokens) is not int or tokens not in (4, 16):
+        raise ValueError("Expected 4 or 16 benchmark tokens")
+    payload = dict(prompt=PROMPT, temperature=0, seed=42, n_predict=tokens,
                    cache_prompt=False, stream=True, ignore_eos=True)
     conn = http.client.HTTPConnection(LOCAL, port, timeout=25)
     first = last = None
@@ -47,7 +49,7 @@ def completion(port, key):
     if not first or not last or "paris" not in output.lower():
         raise RuntimeError("Expected a completed Paris response")
     timing = last["timings"]
-    if timing["predicted_n"] != 16:
+    if timing["predicted_n"] != tokens:
         raise RuntimeError("Incomplete decode")
     return {"ttft_ms": (first - start) * 1000, "seconds": time.perf_counter() - start,
             "prefill_tps": timing["prompt_per_second"], "decode_tps": timing["predicted_per_second"],

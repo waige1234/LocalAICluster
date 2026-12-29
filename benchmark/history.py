@@ -5,6 +5,46 @@ from statistics import median
 from scripts.fetch_runtime import MODEL_HASH
 
 
+def _trios(directory):
+    latest = {}
+    for file in directory.glob("compare-trio-*.json"):
+        try:
+            if not file.is_file() or file.stat().st_size > 65536:
+                continue
+            raw = json.loads(file.read_bytes())
+            parts = raw["gpu_parts"]
+            if parts is not None and (type(parts) is not int or not 1 <= parts <= 28):
+                continue
+            if (raw["model_sha256"] != MODEL_HASH or raw["profile"] != "trio"
+                    or raw["complete"] is not True or raw.get("app") != "standby"):
+                continue
+            trials = raw["trials"]
+            peers = ("laptop", "phone")
+            if len(trials) != 3 or not all(t["correct"] is True and t["tokens"] == 16
+                    and all(type(t["graphs"][p]) is int and t["graphs"][p] > 0 for p in peers)
+                    for t in trials):
+                continue
+            layers = raw["layers"]
+            if (set(layers) != {"gpu", *peers} or any(type(n) is not int or n <= 0 for n in layers.values())
+                    or sum(layers.values()) != 31):
+                continue
+            totals = [raw["links"][p]["graphs"] for p in peers]
+            if (not all(type(n) is int and n >= sum(t["graphs"][p] for t in trials)
+                        for p, n in zip(peers, totals)) or sum(totals) != raw["remote_graphs"]):
+                continue
+            data = {k: median(t[k] for t in trials) for k in ("ttft_ms", "decode_tps", "seconds")}
+            if not all(type(v) in (float, int) and math.isfinite(v) and v > 0 for v in data.values()):
+                continue
+            when = file.stat().st_mtime
+            if parts not in latest or when > latest[parts]["measured"]:
+                latest[parts] = dict(host="cuda", link="trio", mode="joint" if parts else "default",
+                                     gpu_parts=parts, local=layers["gpu"], remote=31-layers["gpu"],
+                                     laptop=layers["laptop"], phone=layers["phone"], measured=when, **data)
+        except (OSError, TypeError, ValueError, AttributeError, KeyError, RecursionError, OverflowError):
+            continue
+    return latest.values()
+
+
 def summaries(directory):
     rows = []
     for host in ("cuda", "cpu"):
@@ -44,6 +84,7 @@ def summaries(directory):
                                      measured=file.stat().st_mtime, **data))
                 except (OSError, TypeError, ValueError, AttributeError, KeyError, RecursionError, OverflowError):
                     continue
+    rows.extend(_trios(directory))
     return sorted(rows, key=lambda row: row["seconds"])
 
 

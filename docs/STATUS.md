@@ -15,7 +15,7 @@ Development preview. Read AGENTS.md and [roadmap](ROADMAP.md) first. Check git s
 
 ## Next steps
 
-Check the new Windows binary on the physical laptop, then test actual allocations and stop behavior under authorized workloads. Keep the Android fallback label visible when CPU headroom is missing.
+Next, evaluate multi-day standby and sustained loads separately on authorized hardware. Check an actual handshake before scheduling. A retained notification may coexist with a frozen process.
 
 1. On the next authorized hardware session, use the [Windows EXE](WINDOWS_NODE.md) to check active interruption, task failure, clean reload and operator revocation. Only revoke a retained pair with permission.
 2. Re-test actual disconnect, pairing and recovery across USB and Wi-Fi. Keep raw RPC on loopback and WAN joint inference disabled.
@@ -41,6 +41,10 @@ The expired SSH invitation is retired for normal use. The private unsigned build
 
 [Stage 1 measurements](TESTING.md) passed. The operator verified both device codes. Local, all-layer CPU offload and five joint splits completed. Clean desktop restart and reloading the equal split passed. All 24 short outputs passed the fact check with some variation across splits. Prefer local CUDA on this sample. The desktop stopped and retained its pairing. The laptop must be stopped by its operator. No real-device revocation or interruption was attempted. The chart now reads the saved standard and custom laptop profiles.
 
-## Latest checkpoint · Device resource estimates
+## Device resource estimates
 
-Windows desktop sensing, manual override and auto-sized CPU self-test passed. The new Android package was installed alongside the original. Live memory changed the recommendation on the phone. CPU headroom was unavailable, and the UI correctly showed the fallback. Automatic mode was restored with no worker or model started. New Windows binary on the laptop, Android foreground startup with dynamic limits, pressured memory, thermal response and sustained inference remain open. See [tests](TESTING.md).
+Windows desktop sensing, manual override and auto-sized CPU self-test passed. The new Android package was installed alongside the original. Live memory changed the recommendation on the phone. CPU headroom was unavailable, and the UI correctly showed the fallback. Automatic mode was restored with no worker or model started. At that point no updated hardware inference test had run.
+
+## Latest checkpoint · Three-device inference and persistent standby
+
+The [matched six-profile run](TESTING.md) completed. Phone standby, clean reconnect after idle and both remote graph paths passed. The Android app runs until the operator stops it, a guard triggers or the OS intervenes. The user requested leaving it waiting after this test. Never infer new authorization from this state. Hardware acceptance for days of operation, memory pressure, interruptions and thermal stress is still open. The earlier automatic APK uses a different package and a mandatory timer. Only the new standby package supports continuous operation.

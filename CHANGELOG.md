@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Verified three-device inference with per-route graph and byte counters, bounded liveness probes, short-run diagnostics and dashboard history. Added user-controlled Android continuous standby alongside the timed test, conservative CPU fallback and a reusable Windows user-protected development signer.
+
 - Windows and Android workers now display local CPU and RAM readings, recommend device-specific launch budgets and offer manual control. The Android APK uses a separate test package and labels estimates when the device supplies no CPU headroom.
 
 - Physical Windows pair · Verified laptop CPU offload, five GPU and CPU splits, and desktop reconnection. Added bounded CUDA weighting, separate KV and compute buffer reporting and dashboard history for custom ratios. [See timings](docs/TESTING.md).

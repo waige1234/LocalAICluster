@@ -2,6 +2,8 @@
 
 Target design. See STATUS for implemented scope.
 
+Three-device comparisons use one local CUDA process. The first local RPC route leads to the paired Windows app. The second goes through a device-scoped ADB forward to the foreground Android worker. Direct peer collectives remain disabled. Separate short-lived IPv4 loopback meters parse only fixed command headers, count completed graph requests and bytes in each direction, and forward payloads without recording them. They add overhead. Remote ordinals in buffer names are local to each server, so resolve both endpoints before attributing memory. Dashboard summaries exclude incomplete and short runs. A foreground notification alone cannot establish liveness.
+
 Windows Capacity.cs and the Android Budget.kt policy size the CPU process locally at launch. Free RAM, commit headroom, thermal state and CPU availability have platform-specific meanings. A recommendation never grants access or changes a running model. These controls do not negotiate cluster capacity or alter the upstream RPC memory query. The scheduler must not assume all system memory is available to a worker.
 
 The [Windows x64 node](WINDOWS_NODE.md) is a standalone WinForms client with a bundled ggml CPU worker. Identity.cs handles user-bound key storage and peer validation, Link.cs owns encrypted network sessions, Worker.cs supervises a bounded native process, and Main.cs controls the user interface. The desktop presents the existing laptop benchmark endpoint on loopback. The Windows peer pin is independent of the Python registry. It grants no dashboard or task-queue permissions.

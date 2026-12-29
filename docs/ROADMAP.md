@@ -1,5 +1,7 @@
 # Roadmap and exit criteria
 
+Three-device smoke acceptance passed with one CUDA and two distinct RPC devices, per-link graph and weight evidence and correct matched requests. Next measure sustained reliability and validate interruption and cleanup. See [the six configurations](TESTING.md).
+
 Resource auto-configuration requires live readings, honest CPU fallback, safe estimates, manual overrides, enforced launch limits and stable settings during a session. Test Windows and Android independently.
 
 |Stage|Prerequisite|Exit evidence|

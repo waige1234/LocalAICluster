@@ -214,6 +214,7 @@
         const empty = s.connected ? '暂无已注册节点' : '连接后显示节点及可用链路';
         const rows=r.benchmarks || [];
         const name=x=>{
+          if(x.link==='trio') return '三机联合 · '+(x.gpu_parts ? x.gpu_parts+'∶1∶1' : '默认分层');
           if(x.link==='laptop' && x.mode==='remote') return '笔记本 CPU · 远程分层';
           const base=(x.host==='cuda'?'GPU':'CPU')+({local:' 单机',usb:' + 手机',laptop:' + 笔记本'}[x.link] || '');
           if(x.link!=='laptop' || x.host!=='cuda') return base;
@@ -224,7 +225,9 @@
           div('best',[h('strong',name(rows[0])), ' 在本次样例中耗时最短，约 '+Math.round(rows[0].seconds*1000)+' ms。']),
           ...rows.map(x=>div('sample',[
             div('bar',[h('b',name(x)),h('b',x.decode_tps.toFixed(1)+' token/s')]),
-            div('bar',[h('small','主机 '+x.local+' 层 · 远端 '+x.remote+' 层'),
+            div('bar',[h('small',x.link==='trio' ?
+              'GPU '+x.local+' 层 · 笔记本 '+x.laptop+' 层 · 手机 '+x.phone+' 层' :
+              '主机 '+x.local+' 层 · 远端 '+x.remote+' 层'),
                        h('small','首字 '+x.ttft_ms.toFixed(1)+' ms')])
           ])),note('历史结果不代表当前节点在线，正式任务需重新核对可用资源。')
         ] : [note('暂无已核验的本机基准记录。')]);

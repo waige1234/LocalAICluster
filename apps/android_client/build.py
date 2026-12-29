@@ -20,11 +20,11 @@ ET.register_namespace("android", ANDROID[1:-1])
 
 def executable_manifest() -> bytes:
     root = ET.parse(NATIVE / "AndroidManifest.xml").getroot()
-    root.set("package", "org.localaicluster.worker.auto")
-    root.set(ANDROID + "versionCode", "2")
-    root.set(ANDROID + "versionName", "0.2.0-dev")
+    root.set("package", "org.localaicluster.worker.standby")
+    root.set(ANDROID + "versionCode", "3")
+    root.set(ANDROID + "versionName", "0.3.0-dev")
     application = root.find("application")
-    application.set(ANDROID + "label", "LocalAICluster 自动版")
+    application.set(ANDROID + "label", "LocalAICluster 常驻版")
     application.set(ANDROID + "allowBackup", "false")
     activity = application.find("activity")
     activity.set(ANDROID + "exported", "true")
@@ -106,12 +106,25 @@ def build(sdk: Path, jdk: Path, gradle: Path, work: Path) -> None:
         apk.writestr("assets/licenses/kotlin.txt", "Kotlin stdlib 1.9.22, JetBrains, Apache 2.0")
     run(tools / "zipalign.exe", "-p", "4", "app.unsigned.apk", "app.aligned.apk")
 
-    # A fresh per-build testing identity stays inside the temporary directory.
-    env["LAC_TEST_SIGN"] = secrets.token_hex(24)
-    run(jdk / "bin/keytool.exe", "-genkeypair", "-keystore", "temp.p12",
-        "-storetype", "PKCS12", "-storepass:env", "LAC_TEST_SIGN", "-alias", "test",
-        "-keyalg", "RSA", "-keysize", "2048", "-validity", "30",
-        "-dname", "CN=LocalAICluster Development")
+    # Reuse a developer identity only for this Windows user and standby package.
+    import win32crypt
+    home = Path(os.environ["LOCALAPPDATA"]) / "LocalAICluster" / "Signing"
+    home.mkdir(parents=True, exist_ok=True)
+    protected = home / "standby.dpapi"
+    store = work / "temp.p12"
+    if protected.exists():
+        _, raw = win32crypt.CryptUnprotectData(protected.read_bytes(), None, None, None, 1)
+        env["LAC_TEST_SIGN"] = raw[:48].decode("ascii")
+        store.write_bytes(raw[48:])
+    else:
+        env["LAC_TEST_SIGN"] = secrets.token_hex(24)
+        run(jdk / "bin/keytool.exe", "-genkeypair", "-keystore", "temp.p12",
+            "-storetype", "PKCS12", "-storepass:env", "LAC_TEST_SIGN", "-alias", "test",
+            "-keyalg", "RSA", "-keysize", "2048", "-validity", "3650",
+            "-dname", "CN=LocalAICluster Standby Development")
+        raw = env["LAC_TEST_SIGN"].encode("ascii") + store.read_bytes()
+        with protected.open("xb") as dest:
+            dest.write(win32crypt.CryptProtectData(raw, "LocalAICluster Standby", None, None, None, 1))
     signer = tools / "lib/apksigner.jar"
     run(java, "-jar", signer, "sign", "--ks", "temp.p12", "--ks-pass", "env:LAC_TEST_SIGN",
         "--v4-signing-enabled", "false", "--out", "lac-test.apk", "app.aligned.apk")

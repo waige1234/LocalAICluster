@@ -13,6 +13,7 @@ import android.widget.*
 class NodeActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
     private val sensor = Headroom()
+    private lateinit var continuous: CheckBox
     private lateinit var auto: CheckBox
     private lateinit var advice: TextView
     private lateinit var state: TextView
@@ -56,6 +57,13 @@ class NodeActivity : Activity() {
             setPadding(dp(14), dp(12), dp(14), dp(12))
             setLineSpacing(dp(4).toFloat(), 1f)
         }
+        continuous = CheckBox(this).apply {
+            text = "持续运行  ·  取消勾选仅测试 90 秒"
+            textSize = 16f
+            setTextColor(teal)
+            isChecked = true
+            column.addView(this)
+        }
         auto = CheckBox(this).apply {
             text = "自动分配 CPU 和内存"
             textSize = 17f
@@ -83,7 +91,7 @@ class NodeActivity : Activity() {
         }
         threads = slider("CPU 线程", 2, "", 1)
         budget = slider("内存软上限", 2, "MiB", 128).apply { min = 2 }
-        label("仅连接可信 USB 电脑，其他应用可能访问本机端口。保持供电，单次 90 秒，过热或内存不足会停止。", 13)
+        label("仅连接可信 USB 电脑，其他应用可能访问本机端口。接通电源后可按主页键待命。断电、过热、内存不足或划掉应用会停止。可从通知停止。", 13)
         fun action(title: String, primary: Boolean, click: () -> Unit) = Button(this).apply {
             text = title
             textSize = 16f
@@ -100,6 +108,7 @@ class NodeActivity : Activity() {
                 requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 12)
             } else if (canNotify(this)) {
                 startForegroundService(Intent(this, NodeService::class.java)
+                    .putExtra(CONTINUOUS, continuous.isChecked)
                     .putExtra(THREADS, threads.progress).putExtra(BUDGET, budget.progress * 128))
             } else {
                 Toast.makeText(this, "请先在系统设置中允许显示通知", Toast.LENGTH_LONG).show()
@@ -119,7 +128,12 @@ class NodeActivity : Activity() {
         val plugged = powered(this)
         val heat = when (snapshot.thermal) { 0 -> "正常"; 1 -> "轻度"; else -> "偏热" }
         val status = when {
-            active != null -> "前台服务运行中"
+            active != null -> {
+                val now = SystemClock.elapsedRealtime()
+                val seconds = (now - active.extras.getLong(STARTED_AT, now)).coerceAtLeast(0) / 1000
+                val mode = if (active.extras.getBoolean(CONTINUOUS)) "持续运行" else "限时测试"
+                "$mode  %02d:%02d:%02d".format(seconds / 3600, seconds / 60 % 60, seconds % 60)
+            }
             !plugged -> "请连接 USB 供电"
             snapshot.blocked -> "内存不足或温度偏高，暂缓启动"
             else -> "就绪"
@@ -140,7 +154,7 @@ class NodeActivity : Activity() {
             threads.progress = plan.threads
             budget.progress = maxOf(2, plan.limit / 128)
         }
-        val basis = if (plan.headroom == null) "按核数和热状态估算" else "按 CPU 余量和热状态估算"
+        val basis = if (plan.headroom == null) "无余量读数，保守使用至多 2 线程" else "按 CPU 余量和热状态估算"
         advice.text = when {
             running -> "下方为本次生效值。停止后可重新分配。"
             snapshot.blocked -> "暂不可启动。为系统预留 " + plan.reserve + " MiB。"
@@ -149,6 +163,8 @@ class NodeActivity : Activity() {
         }
         start.isEnabled = !running && plugged && !snapshot.blocked
         stop.isEnabled = running
+        continuous.isEnabled = !running
+        if (active != null) continuous.isChecked = active.extras.getBoolean(CONTINUOUS)
         auto.isEnabled = !running
         threads.isEnabled = !running && !auto.isChecked
         budget.isEnabled = threads.isEnabled

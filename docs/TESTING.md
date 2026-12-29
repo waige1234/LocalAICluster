@@ -1,5 +1,35 @@
 # Verification
 
+### Physical desktop, Windows laptop and Android phone
+
+The desktop used a single pinned CUDA server and SmolLM2 135M Instruct Q4_K_M, context 512, greedy decoding, seed 42, no prompt cache and no explicit warmup. The laptop was connected through the paired Windows EXE. Its operator reported approximately 11 threads and 21248 MiB. This is consistent with the new version but does not verify the state of its automatic checkbox. The phone notification confirmed two threads, 4224 MiB and continuous mode. Android returned no CPU headroom. The app used the conservative fallback. Node budgets and model placement are distinct. Default placement uses upstream device memory reports, which may exceed process limits.
+
+To reproduce, explicitly authorize the model and both peers, connect the Windows client and start [the standby app](ANDROID_CLIENT.md) manually on the sole authorized USB device. Keep both workers available. Use the project Python environment. The last argument in the second command sets a GPU weight, with one part per CPU peer.
+
+```powershell
+python -m benchmark.trio trio weighted phone laptop local --gpu-parts 18
+python -m benchmark.trio weighted --gpu-parts 28
+```
+
+Final matched set after the operator allowed background use for this app. Each row has one fresh process and three 16-token generations. Startup is measured to readiness. Other time and throughput figures are medians. The layer counts include the output layer. Weights in the first column are requested ratios, not fixed layer counts. Measurements include metering overhead.
+
+|Configuration|GPU / laptop / phone layers|Startup s|First token ms|Prefill tok/s|Decode tok/s|Request s|
+|---|---:|---:|---:|---:|---:|---:|
+|Desktop only|31 / 0 / 0|1.16|21.7|951.48|639.90|0.044|
+|GPU and laptop|12 / 19 / 0|6.92|449.1|26.46|16.49|1.309|
+|GPU and phone|18 / 0 / 13|3.26|233.8|27.96|15.05|1.196|
+|Trio default|10 / 15 / 6|5.50|423.5|19.67|10.17|1.856|
+|Trio 18 to 1 to 1|28 / 2 / 1|5.52|75.3|73.15|21.55|0.765|
+|Trio 28 to 1 to 1|29 / 1 / 1|2.73|75.4|89.23|23.26|0.769|
+
+All 18 responses contained the expected city and reached the requested length. Full digests differed from CUDA for the phone pair and the 18 to 1 to 1 split. Every three-device row had 49 complete graph requests on each link, including 16 per generation, matching 98 logged events. The meter counts protocol operations, not hardware instructions. Default model buffers were 24.01, 34.83 and 40.04 MiB in device order. The laptop path carried 38.03 MiB and USB 51.31 MiB including loading and both directions. Phone process PSS sampled after generation was about 71 MiB. The 29 / 1 / 1 run used the laptop for layer 29 and phone for output layer 30. Local CUDA won for this small workload. No extrapolation to larger models.
+
+**Failures and recovery.** The earlier six-thread fallback on the automatic APK completed two 16-token default trio trials around 0.53 tok/s before automatic shutdown interrupted the third. A separate four-token default set had a 0.23 tok/s median. The new fallback and standby app returned 13.75 tok/s on a four-token default repeat. Different service and power conditions prevent attributing the entire difference to thread count. Short and partial results are excluded from dashboard comparisons.
+
+During initial standby testing the OS reported a foreground service but froze its process. A subsequent model start timed out. An independent four-second RPC probe also timed out. After the operator changed the per-app background power setting, the same process answered a new probe and served fresh inference after over 100 seconds idle without another tap. A multi-day run, reboot recovery and sustained thermal behavior remain unverified.
+
+The ARM64 APK passed v3 signing, alignment and a same-signer rebuild. The AAR and HBuilderX Vue/UTS checks passed. Kotlin budget checks, both dashboard fixtures and 80 Python checks passed. Three opt-in tests (legacy SSH worker, USB shell worker, SDK sample) were skipped. The physical standby run was separate from that suite.
+
 ### CPU and memory auto-configuration
 
 The Windows checks in [the node guide](WINDOWS_NODE.md) passed with live system counters, auto-sized CPU startup, manual value retention across refreshes, role switching, encrypted loopback, denial and shutdown. Synthetic plans covered a 32-processor system with more than 16 GiB available to the worker, commit-limited memory and insufficient memory. The updated EXE passed local self-test. The earlier two-PC measurements below predate this version.
