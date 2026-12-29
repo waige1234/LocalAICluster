@@ -93,7 +93,7 @@ def gpu_sample():
         return None
 
 
-def run(peer, mode, cpu):
+def run(peer, mode, cpu, quiet=False):
     name = f"{'cpu' if cpu else 'cuda'}-{peer}-{mode}"
     log = REPORTS / (name + ".log")
     result = dict(mode=mode, peer=peer, cpu=cpu, model_sha256=MODEL_HASH,
@@ -108,7 +108,8 @@ def run(peer, mode, cpu):
                 result["phone"] = phone.worker_usage()
     result.update(evidence(log.read_text(errors="replace")))
     (REPORTS / (name + ".json")).write_text(json.dumps(result, indent=2))
-    print(name, result["layers"], result["weights_mib"], result["remote_graphs"],
+    if not quiet:
+        print(name, result["layers"], result["weights_mib"], result["remote_graphs"],
           [round(t["decode_tps"], 1) for t in result["trials"]], flush=True)
     if peer != "local" and (not result["remote_graphs"] or not result["layers"].get("RPC0")):
         raise RuntimeError("No remote layer and compute proof")

@@ -52,3 +52,9 @@ Nine HTTP and SQLite tests and five controlled tool tests passed. Two real CPU d
 ### Stages 3–4 · On-device foreground acceptance
 
 After user approval the test package installed and launched on Android 16. The user started the node. Android confirmed an ongoing foreground notification. Run python -m benchmark.app while the service is active. Three valid answers, CUDA 16 layers plus 15 on the app worker, 49 RPC graph dispatches, median 13.72 tok/s, startup 3.19 s. The service and forward were gone after about 90 seconds with ADB still connected. The initial rejected install was not bypassed. Five scoped mDNS tests passed including two local UDP exchanges.
+
+### Stage 7 · Local control smoke
+
+With the Windows virtual environment active, run python -X utf8 -m unittest discover -s tests -v. The first integrated run with LAC_LIVE_SAMPLE=1 passed 64 checks with one opt-in reverse listener test skipped because the port was reserved. The latter passed separately on Windows. The SDK initially returned text only for bare dict annotations. Explicit string-keyed mappings restored structuredContent. Both the isolated no-model and actual CUDA stdio tests passed. The server advertised exactly 17 tools. A live local HTTP session retrieved the model, submitted a question, verified the result and read sanitized events. The Vue component and empty-state checks passed using node apps/dashboard/test.cjs. Edge rendered the local UI. Software CI excludes device tests.
+
+The controlled sample repair used host-validated JSON, compiled the repaired source and verified four checks. This does not establish native tool-call support. See [controlled test](CONTROLLED.md).

@@ -1,0 +1,36 @@
+"""Read only aggregate fields from the fixed local benchmark profiles."""
+import json
+import math
+from statistics import median
+from scripts.fetch_runtime import MODEL_HASH
+
+
+def summaries(directory):
+    rows = []
+    for host in ("cuda", "cpu"):
+        for link in ("local", "usb", "laptop"):
+            for mode in (("local",) if link == "local" else ("remote", "default", "joint")):
+                file = directory / f"{host}-{link}-{mode}.json"
+                try:
+                    if not file.is_file() or file.stat().st_size > 65536:
+                        continue
+                    raw = json.loads(file.read_bytes())
+                    if raw["model_sha256"] != MODEL_HASH or raw["mode"] != mode or raw["peer"] != link:
+                        continue
+                    trials = raw["trials"]
+                    if len(trials) != 3 or not all(t["correct"] is True and t["tokens"] == 16 for t in trials):
+                        continue
+                    data = {k: median(t[k] for t in trials) for k in ("ttft_ms", "decode_tps", "seconds")}
+                    if not all(type(v) in (float, int) and math.isfinite(v) and v > 0 for v in data.values()):
+                        continue
+                    remote = raw["layers"].get("RPC0", 0)
+                    local = raw["layers"].get("CPU" if host == "cpu" else "CUDA0", 0)
+                    if any(type(n) is not int or n < 0 for n in (local, remote)) or local+remote != 31:
+                        continue
+                    if link != "local" and (not remote or not raw["remote_graphs"]):
+                        continue
+                    rows.append(dict(host=host, link=link, mode=mode, local=local, remote=remote,
+                                     measured=file.stat().st_mtime, **data))
+                except (OSError, TypeError, ValueError, AttributeError, KeyError, RecursionError, OverflowError):
+                    continue
+    return sorted(rows, key=lambda row: row["seconds"])

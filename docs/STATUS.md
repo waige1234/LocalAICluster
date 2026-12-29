@@ -1,37 +1,24 @@
-# Development status
+# LocalAICluster development handoff
 
-## Stage 0
+Development preview. Read AGENTS.md and [roadmap](ROADMAP.md) first. Check git status, compare origin/main, then read [tests](TESTING.md) and private reports. Do not reuse previous pairing or backend permissions.
 
-Private inventory complete. A Windows CUDA test kernel compiled and returned the expected result. Android USB shell was authorized after a device prompt. Existing SDK and compiler installations are reusable. A separate official RPC runtime and permitted small test GGUF are needed. GitHub CLI absent, repository created via the signed-in browser. Git transport checked using system TLS.
+|Stage|Verified|Open|
+|---|---|---|
+|0|Private inventory, existing SDKs, CUDA kernel, authorized USB and public Git sync|Recheck capacity on each machine|
+|1|Pinned x64 CPU and CUDA builds, local baseline, CPU worker and encrypted loopback handshake|Physical laptop remote-only and split performance|
+|2|ARM64 standalone CPU, USB integrity, collision protection, cleanup, CPU and GPU plus phone inference|Physical cable failure, Wi-Fi pairing and recovery, additional phones, accelerator evaluation|
+|3|Manual routes, UUID deduplication, revocation, LAN and opt-in WAN restrictions, scoped discovery UDP tests|Real discovery peers, WAN route and relay tests, loss and session recovery|
+|4|Kotlin/JNI AAR, Vue and UTS build, native test APK install, notification, joint run and automatic stop|Custom DCloud base, three links in app, signed heartbeat, sustained and thermal tests|
+|5|Advisory scheduling, measured performance comparison, manual ratios and resource checks|Live automatic calibration, interruption and reload, power measurements|
+|6|SQLite queue and cancellation, local llama.cpp, verified temporary repair and report, fixture coverage for adapters|Native tool requests on this sample failed. Live Ollama and Strata each need explicit authorization|
+|7|Local FastAPI, Vue, 17 stdio tools, actual SDK and model round trip|Full management controls, hardware matrix, distribution review, signed release artifacts|
 
-## Next
+## Next steps
 
-Stage 1 in progress. Verify pinned builds and local baseline first. Laptop SSH is unavailable. Limit testing to authorized endpoints. Stage 2 may proceed on USB. Stages 3–7 remain open. No release yet. Read the roadmap, tests, private inventory and Git status before resuming.
+1. Follow [network instructions](NETWORK.md) with the chosen second computer. Verify the authenticated reverse listener before running `python -m benchmark.run laptop`. Stop the temporary tunnel and discard all copies of the invitation afterwards.
+2. Re-test actual disconnect, pairing and recovery across USB and Wi-Fi. Keep raw RPC on loopback and WAN joint inference disabled.
+3. Expand the UI with operator-only management. Keep the native wrapper and custom-base tests separate. Verify remote CI and licenses before packaging. No release has been cut.
 
-## Stage 1 · Windows CPU path verified
+## Local state
 
-The [build guide](WINDOWS.md) covers both targets. Local, remote-only over loopback, default and manual split ran with a licensed test GGUF. The default CPU host placed all 31 reported layers on the RPC worker. The manual split placed 16 on the host and 15 on the worker. The CUDA build and actual laptop check remain open. On this non-NTFS workspace scope Git ownership trust to this single checked directory in the running process only.
-
-## Stages 1–2 · CUDA and USB
-
-Local CUDA, loopback and actual phone CPU participation passed. One phone only. Physical laptop, Wi-Fi, disconnect and recovery, sustained runs and mobile accelerators remain open.
-
-## Stage 3 · Trusted network paths
-
-Loopback tests cover both encrypted Windows worker handshake and rejection paths. Physical peer, loss and retransmission measurements, route classification, and recovery are separate gates.
-
-## Stage 4 · Android builds
-
-AAR, signed local test APK and HBuilderX bundle built. On-device APK acceptance, custom base, Wi-Fi, WAN and release signing remain open.
-
-## Stage 5 · Placement
-
-Advisory planner passed regression tests. Automatic dispatch from calibrated multi-host observations, real power measurements and interruption recovery remain open.
-
-## Stage 6 · Engine adapters and controlled repair
-
-Engine queue, cancellation and controlled sample repair verified. Native function calling on the sample failed. Other real backends require independent authorization.
-
-## Stages 3–4 · On-device foreground acceptance
-
-Native APK installation, visible service state, real computation and automatic stop verified. DCloud custom-base packaging, Wi-Fi and WAN interoperability, thermal stress and physical unplug recovery remain open.
+The original attached instructions and environment report are ignored under .private. Keep private benchmarks, the independent virtual environment, Android build outputs and development keys out of Git. On a filesystem without ownership metadata use a process-scoped Git safe.directory for this verified checkout only. Do not set wildcard trust. A current queue owner must be stopped cleanly before another process uses its database.

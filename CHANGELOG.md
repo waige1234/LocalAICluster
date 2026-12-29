@@ -10,3 +10,4 @@
 - Stage 5 · Placement · [Placement](docs/NETWORK.md) uses measured link and device inputs. Power mode requires measured watts.
 - Stage 6 · Engine adapters and controlled repair · [Queued engine jobs](docs/ENGINES.md) and a [controlled repair demo](docs/CONTROLLED.md) are available. Ollama and Strata have fixture coverage only.
 - Stages 3–4 · On-device foreground acceptance · User-started Android foreground service verified with CUDA. [Scoped mDNS](docs/DISCOVERY.md) has loopback coverage.
+- Stage 7 · Local API, 17 stdio tools, Vue control preview and software CI.

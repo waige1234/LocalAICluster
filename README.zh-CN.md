@@ -1,21 +1,29 @@
 # LocalAICluster
 
-面向 Windows 与 Android 的实验性本地推理集群。目标是比较独立任务与 llama.cpp 分层联合推理，按实测链路选择设备。原始 RPC 仅限回环。
+Windows 和 Android 本地推理实验项目 · [English](README.md) · [进度](docs/STATUS.md) · [实测](docs/TESTING.md) · [路线图](docs/ROADMAP.md)
 
-阶段 0 已核对主机开发链和手机 USB 授权。跨设备推理待验。参见[进度](docs/STATUS.md)、[架构](docs/ARCHITECTURE.md)、[测试](docs/TESTING.md)和[英文说明](README.md)。
+可以让台式机独立运行 GGUF，也可以通过已授权的 USB 把同一模型的一部分交给手机 CPU。独立推理任务通过单独的队列处理。当前为开发预览版。
 
-使用 Python 3.12 执行 `python -m unittest discover -s tests -v`。接入设备前请按[环境模板](docs/ENVIRONMENT.md)检查。私有配置和实测记录保留在 `.private/`。
+**实测结果**　使用 SmolLM2 135M Q4_K_M，台式机单卡生成约 738 token/s。默认 USB 分层时，显卡承担 18 层，手机承担 13 层，生成约 34 token/s。这个小模型适合单卡。需要更大容量时，应对目标模型另行实测。
 
-[Windows 构建与基准](docs/WINDOWS.md)已覆盖 CPU 与回环 RPC。运行完整测试前请先按该文档在虚拟环境安装依赖。
+## 启动管理界面
 
-[手机 USB 实测](docs/ANDROID_USB.md)已验证 ARM64 独立推理、主机 CUDA 和手机 CPU 分层计算。短提示样例中单卡最快。
+使用已有 Python 3.12、Node 20 和 npm 10。在可信任的 Windows x64 本机启动 PowerShell，进入项目根目录后运行以下命令。
 
-[网络接入](docs/NETWORK.md)支持显式配对、受限 SSH 和临时 Windows 节点包。公网联合推理禁用。
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+npm.cmd --prefix apps/dashboard ci --prefer-offline --ignore-scripts --no-audit --no-fund
+.\.venv\Scripts\python.exe -m api.web
+```
 
-[Android 客户端](docs/ANDROID_CLIENT.md)提供本地测试 APK 构建与 HBuilderX 工作流。正式基座和三链路切换待验。
+已完成安装时只需运行最后一行。打开[本机控制台](http://127.0.0.1:8765/)，在访问令牌框中输入 `.private/dashboard.key` 文件中的临时值。默认不加载模型。按 Ctrl+C 停止。私有目录只应允许可信用户访问。[控制接口](docs/CONTROL.md)说明了如何启用测试模型和独立的 17 个 MCP 工具。
 
-[调度器](docs/NETWORK.md)可按实测输入给出单机或分层建议，功耗模式要求实测瓦数。
+## 实验入口
 
-[任务队列](docs/ENGINES.md)与[受控工具测试](docs/CONTROLLED.md)已验证。Ollama、Strata 仅做协议测试。
+- 先查[环境模板](docs/ENVIRONMENT.md)与[Windows 构建说明](docs/WINDOWS.md)。只在已授权时下载或运行示例模型。
+- [USB 原型](docs/ANDROID_USB.md)可测试手机独立推理和共同分层。[Android 客户端](docs/ANDROID_CLIENT.md)介绍原生测试 APK、AAR 和 HBuilderX 的 Vue 3、UTS 构建。
+- [网络与调度](docs/NETWORK.md)介绍临时 Windows 节点包和调度建议。[局域网发现](docs/DISCOVERY.md)按需开启。禁止将原始 RPC 暴露到局域网或公网。
+- [引擎适配](docs/ENGINES.md)中的 Ollama 和 Strata 目前只做了协议测试。[受控代码修改](docs/CONTROLLED.md)只允许在临时工程内执行规定操作。
 
-原生 APK 在 Android 16 上完成用户启动、通知、分层计算和超时退出。[发现客户端](docs/DISCOVERY.md)只做了回环测试。
+请阅读[安全边界](SECURITY.md)与[架构](docs/ARCHITECTURE.md)。硬件实测、回环和软件测试分别记录在[测试文档](docs/TESTING.md)。公共仓库不包含权重、私有配置、设备日志或二进制运行库。

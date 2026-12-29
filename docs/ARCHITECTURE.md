@@ -21,3 +21,5 @@ The planner evaluates memory and engine feasibility first, then scores measured 
 Explicit allowlists and credential-bearing local clients sit behind a single SQLite queue owner. The optional demo tool dispatches only a validated operation enum into a fresh owned project.
 
 Discovery returns private, expiring hints only, never routes. The Android app proof reuses the authorized USB transport without pushing a command-line worker.
+
+The local API and SDK bind to one operation allowlist. Stdio trusts the parent. The web interface adds local host and origin checks, a session credential and a request-size limit. The mcp directory is a launcher directory without a package initializer to avoid shadowing the SDK.

@@ -1,21 +1,29 @@
 # LocalAICluster
 
-Experimental Windows and Android inference cluster. The goal is to compare independent jobs with llama.cpp layer splitting over measured links. No raw RPC exposure to the LAN or Internet.
+Windows and Android local inference lab · [简体中文](README.zh-CN.md) · [Status](docs/STATUS.md) · [Benchmarks](docs/TESTING.md) · [Roadmap](docs/ROADMAP.md)
 
-**Milestone 0** · Host toolchain and authorized USB discovery verified. Multi-device inference is pending. See [status](docs/STATUS.md), [architecture](docs/ARCHITECTURE.md), [tests](docs/TESTING.md) and [中文](README.zh-CN.md).
+Run a small GGUF locally or put part of the same model on a trusted Android CPU. Compare latency and throughput before adding a device. A separate task queue handles independent inference. This is a development preview.
 
-Start with Python 3.12 and run `python -m unittest discover -s tests -v`. Use the [environment checklist](docs/ENVIRONMENT.md) before provisioning a node. Keep runtime data under `.private/`.
+**Measured example.** With SmolLM2 135M Q4_K_M, the desktop GPU decoded about 738 tokens/s alone. The default USB split assigned 18 layers to the GPU and 13 to a phone, yielding about 34 tokens/s. Use local inference for this workload. The experiment proves placement and computation across devices. Larger models need new measurements.
 
-[Windows builds and benchmarks](docs/WINDOWS.md) now cover CPU and loopback RPC. Follow the dependency installation step before running the full test suite.
+## Quick start
 
-[Android USB](docs/ANDROID_USB.md) now supports ARM64 smoke tests. CUDA and phone CPU layer placement verified on one device. Local GPU won the small prompt test.
+Use a trusted Windows x64 machine with Python 3.12, Node 20 and npm 10. From the project root in PowerShell run the following.
 
-[Network tools](docs/NETWORK.md) add paired SSH forwarding, a private Windows CPU worker invitation and bounded TCP measurement. WAN RPC is disabled.
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+npm.cmd --prefix apps/dashboard ci --prefer-offline --ignore-scripts --no-audit --no-fund
+.\.venv\Scripts\python.exe -m api.web
+```
 
-[Build the Android test APK and uni-app bundle](docs/ANDROID_CLIENT.md). A custom base still needs testing.
+Open [the local dashboard](http://127.0.0.1:8765/). Enter the temporary value from `.private/dashboard.key`. No model is started by default. Stop with Ctrl+C. Keep this directory private and restrict access to trusted local users. [Control interface and MCP](docs/CONTROL.md) describes explicit sample modes and the 17 allowed operations.
 
-[Placement](docs/NETWORK.md) uses measured link and device inputs. Power mode requires measured watts.
+## Run experiments
 
-[Queued engine jobs](docs/ENGINES.md) and a [controlled repair demo](docs/CONTROLLED.md) are available. Ollama and Strata have fixture coverage only.
+- [Check the environment](docs/ENVIRONMENT.md) and [build the Windows runtime](docs/WINDOWS.md) from a pinned llama.cpp archive. Use `--sample` only if authorized to download or run the fixture as described by each command.
+- [Android USB](docs/ANDROID_USB.md) covers standalone and split testing. [Android client](docs/ANDROID_CLIENT.md) covers the native test APK, Kotlin/JNI AAR and HBuilderX Vue/UTS bundle.
+- [Network and placement](docs/NETWORK.md) covers temporary Windows CPU worker invitations and advisory scheduling. [Discovery](docs/DISCOVERY.md) is opt-in. No raw RPC on LAN or WAN.
+- [Engine adapters](docs/ENGINES.md) include independent Ollama and Strata protocol tests. Neither was used for the measurements. [Controlled tool demo](docs/CONTROLLED.md) limits changes to a temporary exercise.
 
-User-started Android foreground service verified with CUDA. [Scoped mDNS](docs/DISCOVERY.md) has loopback coverage.
+Read [security limits](SECURITY.md) and [architecture](docs/ARCHITECTURE.md). See [testing](docs/TESTING.md) for separate physical, loopback and fixture results. The public tree contains no model weights, runtime binaries, private setup or hardware logs.
