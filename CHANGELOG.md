@@ -12,3 +12,4 @@
 - Stages 3–4 · On-device foreground acceptance · User-started Android foreground service verified with CUDA. [Scoped mDNS](docs/DISCOVERY.md) has loopback coverage.
 - Stage 7 · Local API, 17 stdio tools, Vue control preview and software CI.
 - Preview · Operator controls and physical link · [Windows local preview](docs/PREVIEW.md), [USB link measurement](docs/USB_LINK.md), enrollment and revocation are available. The dashboard requires explicit --allow-sample or --usb-test flags for operator actions.
+- Verified all 74 local checks in one run, real dashboard USB operation and a fresh preview extraction. Physical laptop acceptance remains open.

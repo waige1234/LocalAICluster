@@ -16,3 +16,5 @@ A blocked hardware gate remains open while independent subfeatures are tested. S
 See [current handoff](STATUS.md) for verified exit criteria and specific open gates. The latest [test evidence](TESTING.md) supersedes earlier intermediate observations.
 
 Preview · Operator controls and physical link · Web permissions, USB registration, measured TCP and verified revocation are implemented. Complete physical laptop, Wi-Fi, long-run and security acceptance before a release. The source and local development bundle remain previews.
+
+Next physical milestone is Windows peer authentication followed by matched laptop-only and joint runs. Use a new invitation with operator approval. The first invitation expired with no authenticated peer.

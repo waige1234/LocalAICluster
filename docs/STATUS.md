@@ -26,3 +26,9 @@ The original attached instructions and environment report are ignored under .pri
 ## Preview · Operator controls and physical link
 
 Web permissions, USB registration, measured TCP and verified revocation are implemented. Complete physical laptop, Wi-Fi, long-run and security acceptance before a release. The source and local development bundle remain previews.
+
+## Latest checkpoint · 2026-12-29
+
+Code at 7974a4d passed the full local 74-test run without skips, both Vue fixtures and remote software CI. The Windows CPU preview was extracted and checked. See [integrated verification](TESTING.md). Android foreground operation and independently registered USB shell sessions both passed on the physical phone. Test-only processes and invitations were cleaned up. No public binary release.
+
+The laptop invitation expired without authentication. Do not reuse an old package. At the next authorized pairing, confirm the operator can run the extracted launcher on the second computer during the temporary window. Verify current addresses locally. Check the launcher output and restricted SSH listener before running the hardware benchmark. Do not change firewall rules automatically. Keep the rest of the hardware gates above open.

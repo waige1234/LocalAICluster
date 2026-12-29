@@ -62,3 +62,22 @@ The controlled sample repair used host-validated JSON, compiled the repaired sou
 ### Preview · Operator controls and physical link
 
 A Windows run with LAC_LIVE_SAMPLE=1 and LAC_LIVE_USB=1 passed 73 tests. One real reverse listener check was reserved for a separate run. FastAPI enrollment, repeat identity, three real joint trials, revocation and rejection after revocation passed. Android ADB permissions were unchanged. Two Vue fixture suites passed. In Edge an isolated session loaded the sample with two threads, ran a completion, verified the queued answer, measured the host loopback and unloaded the sample. Invalid authentication was rejected. Hardware link results and the fixed static ELF alignment failure are documented in USB_LINK.md. The standalone workflow commit ran before the dashboard existed and failed at npm ci. Its merged successor [passed on Windows](https://github.com/waige1234/LocalAICluster/actions/runs/52461317635).
+
+## Integrated verification · 2026-12-29
+
+The code at 7974a4d passed 74 tests with no skips on the Windows host. The SDK, CUDA sample, physical USB registration and joint run, and OpenSSH loopback checks were enabled together. Run only after explicit sample and phone authorization, with idle worker ports. From a disposable shell with the project environment activated run the following.
+
+```powershell
+$env:LAC_LIVE_SAMPLE='1'
+$env:LAC_LIVE_USB='1'
+$env:LAC_WINDOWS_LOOPBACK='1'
+python -B -X utf8 -m unittest discover -s tests -v
+node apps/dashboard/test.cjs
+node apps/dashboard/test-runtime.cjs
+```
+
+The two dashboard fixture suites passed. On the actual host, an isolated Edge session enrolled the approved phone, exercised the USB action, observed 16 GPU and 15 phone layers with 49 graph events, and revoked the registration. The three decode rates were 32.3, 31.9 and 31.2 tokens/s. Starting another joint run was disabled after revocation. The earlier installed native client service and the temporary ADB shell worker are separate tests. A deprecation warning from Starlette affects the test client HTTP library. Current tests pass with the pinned versions.
+
+An actual laptop invitation expired without an authenticated connection. No physical two-PC result is claimed. The desktop discarded the invitation and temporary host key. Listener, owned model process, phone worker and ADB forwarding cleanup were checked after the suite. Only the Android test app remains installed. The root cause of the absent laptop connection is unknown.
+
+The private Windows CPU ZIP built from this commit passed verification of all 125 entries. A clean temporary extraction served all five dashboard resources, denied a request without its credential, and ran the included CPU server version check using the existing Python environment. No clean-machine install or binary redistribution claim. [Windows CI](https://github.com/waige1234/LocalAICluster/actions/runs/52462711525) independently passed the software gates.
