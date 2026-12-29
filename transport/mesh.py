@@ -83,6 +83,8 @@ class Route:
     up: float = 0
     down: float = 0
     jitter: float = 0
+    hints: tuple = field(default=("", ""), repr=False)
+    interrupted: bool = False
 
     @property
     def node_id(self):
@@ -98,7 +100,7 @@ class Route:
         source = LOCAL
         if self.kind == "wan":
             source, self.path = await asyncio.to_thread(tailscale, self.address)
-            if command == 2 and (not self.joint or self.path != "direct"):
+            if command == 2 and not self.joint:
                 raise ConnectionError("Joint overlay policy")
         elif self.kind == "lan":
             source = local_source(self.address)
@@ -143,10 +145,14 @@ class Route:
             if not 1 <= self.threads <= 512 or self.memory < 256:
                 raise ConnectionError
             times = []
-            for value in (b"a", b"b", b"c"):
+            extended = False
+            for value in (b"r", b"b", b"c"):
                 start = time.perf_counter()
                 writer.write(value)
-                if await reader.readexactly(1) != value:
+                response = await reader.readexactly(1)
+                if value == b"r" and response == b"R":
+                    extended = True
+                elif response != value:
                     raise ConnectionError
                 times.append(1000 * (time.perf_counter() - start))
             self.rtt = statistics.median(times)
@@ -164,15 +170,35 @@ class Route:
                 end = time.perf_counter()
                 self.up = len(block) * 8e-6 / max(1e-6, middle - start)
                 self.down = len(block) * 8e-6 / max(1e-6, end - middle + self.rtt / 1000)
+                if extended:
+                    raw = await reader.readexactly(8)
+                    self.hints = decode_hints(raw)
             if self.kind == "wan":
                 _, self.path = await asyncio.to_thread(tailscale, self.address)
-            self.joint = flag in (1, 3) and (self.kind != "wan" or
-                (allow_joint and self.path == "direct" and max(times) <= 35 and min(self.up, self.down) >= 8))
+            self.joint = flag in (1, 3) and (self.kind != "wan" or allow_joint)
         return self
 
 
-def candidates(stack: ExitStack, peer, lan, wan, usb):
+def decode_hints(data):
+    if len(data) != 8:
+        raise ConnectionError
+    def address(raw, overlay):
+        if not any(raw):
+            return ""
+        try:
+            return str(validate(raw, overlay))
+        except ValueError as exc:
+            raise ConnectionError from exc
+    return address(data[:4], False), address(data[4:], True)
+
+
+def candidates(stack: ExitStack, peer, lan, wan, usb, automatic=False, allow_wan=False):
     expected = paired.pin(peer)
+    if automatic:
+        saved_lan, saved_wan = paired.addresses(peer, expected)
+        lan = lan or saved_lan
+        if allow_wan:
+            wan = wan or saved_wan
     if usb and peer == "phone":
         try:
             device = UsbTransport.discover(port=50055)
@@ -189,7 +215,7 @@ def candidates(stack: ExitStack, peer, lan, wan, usb):
 async def choose(ctx, routes, joint, wide):
     # One worker slot per physical device. Avoid simultaneous probes to aliases.
     usable = []
-    for link in routes:
+    for link in sorted(routes, key=lambda r: r.kind == "wan"):
         if usable and link.kind == "wan":
             continue
         try:
@@ -226,15 +252,22 @@ async def bridge(route, ctx):
             async with lock, route.channel(ctx, 2) as (rx, tx):
                 if await asyncio.wait_for(rx.readexactly(1), 8) != b"\2":
                     raise ConnectionError
-                tasks = [asyncio.create_task(pipe(reader, tx)), asyncio.create_task(pipe(rx, writer))]
+                upload = asyncio.create_task(pipe(reader, tx))
+                download = asyncio.create_task(pipe(rx, writer))
+                tasks = [upload, download]
                 try:
-                    await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+                    done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+                    # Local RPC probes close normally. A peer closing first or
+                    # a failed upload identifies the link to avoid on retry.
+                    if (download in done and upload not in done) or (
+                            upload in done and not upload.cancelled() and upload.exception()):
+                        route.interrupted = True
                 finally:
                     for task in tasks:
                         task.cancel()
                     await asyncio.gather(*tasks, return_exceptions=True)
         except (OSError, EOFError):
-            pass  # Close the local stream. Never splice another worker into a live RPC.
+            route.interrupted = True  # Never splice a replacement into a live RPC.
         finally:
             writer.close()
             active.discard(current)

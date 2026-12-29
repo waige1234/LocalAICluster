@@ -16,7 +16,6 @@ import kotlin.concurrent.thread
 internal const val DESKTOP = "desktop"
 internal const val LAN = "lan"
 internal const val WAN = "overlay"
-internal const val JOINT = "joint"
 private const val KEY = "cluster-ec-v2"
 private const val HASH = "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d"
 private fun ByteArray.hex() = joinToString("") { "%02x".format(it) }
@@ -76,17 +75,16 @@ private fun InetAddress.kind(): String {
     return ""
 }
 
-internal fun routes(lan: Boolean, wan: Boolean): List<InetAddress> =
+internal fun routes(): List<InetAddress> =
     NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp }.flatMap { dev ->
         dev.inetAddresses.toList().filter {
-            (lan && dev.name.startsWith("wlan") && it.kind() == LAN) ||
-                (wan && dev.name.startsWith("tun") && it.kind() == WAN)
+            (dev.name.startsWith("wlan") && it.kind() == LAN) ||
+                (dev.name.startsWith("tun") && it.kind() == WAN)
         }
     }
 
 internal class Peer(private val app: Context, private val threads: Int, private val memory: Int,
-                    private val desktop: String, private val lan: Boolean,
-                    private val wan: Boolean, private val joint: Boolean) {
+                    private val desktop: String) {
     private val busy = AtomicBoolean()
     private external fun generate(file: String, threads: Int, steps: Int, input: ByteArray): ByteArray?
     private fun valid(file: File): Boolean {
@@ -146,19 +144,25 @@ internal class Peer(private val app: Context, private val threads: Int, private 
             3 -> {
                 output.writeShort(minOf(threads, plan.threads))
                 output.writeShort(minOf(memory, plan.limit, 65535))
-                output.writeByte(if (kind != WAN || joint) 3 else 2)
-                repeat(3) { output.writeByte(input.readUnsignedByte()) }
+                output.writeByte(3)
+                val first = input.readUnsignedByte()
+                val hints = first == 114 // 'r' requests two IPv4 hints from this authenticated peer.
+                output.writeByte(if (hints) 82 else first)
+                repeat(2) { output.writeByte(input.readUnsignedByte()) }
                 val sample = ByteArray(131072)
                 input.readFully(sample)
                 output.writeByte(1)
                 output.write(sample)
+                if (hints) {
+                    val ips = runCatching { routes() }.getOrDefault(emptyList())
+                    for (type in listOf(LAN, WAN)) output.write(ips.firstOrNull { it.kind() == type }?.address ?: ByteArray(4))
+                }
             }
             4 -> {
                 tls.soTimeout = 30000
                 independent(input, output)
             }
             2 -> {
-                require(kind != WAN || joint)
                 tls.soTimeout = 60000
                 Socket("127.0.0.1", 50052).use { cpu ->
                     cpu.tcpNoDelay = true
@@ -179,7 +183,7 @@ internal class Peer(private val app: Context, private val threads: Int, private 
         val ctx = Credentials().context(desktop)
         val listeners = mutableMapOf<InetAddress, SSLServerSocket>()
         while (true) {
-            val wanted = runCatching { routes(lan, wan) }.getOrDefault(emptyList()) +
+            val wanted = runCatching { routes() }.getOrDefault(emptyList()) +
                 InetAddress.getByName("127.0.0.1")
             for (ip in listeners.keys.toList()) {
                 if (ip !in wanted || listeners[ip]?.isClosed == true) listeners.remove(ip)?.close()

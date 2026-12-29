@@ -67,9 +67,25 @@ namespace LocalAICluster {
         public void Settings(bool provide, IPAddress address, int threads) {
             Save("settings.bin",Encoding.ASCII.GetBytes((provide?"node":"host")+"|"+address+"|"+threads));
         }
+        public IPAddress LastRoute(bool tail) {
+            try {
+                var fields=Encoding.ASCII.GetString(Read("routes-laptop.bin")).Split('|');
+                IPAddress ip;
+                if(fields.Length==3 && Peer.Length==64 && string.Equals(fields[0],Peer,StringComparison.OrdinalIgnoreCase)
+                    && IPAddress.TryParse(fields[tail?2:1],out ip) && (tail?Link.Tail(ip):Link.Private(ip))) return ip;
+            } catch(IOException) {} catch(CryptographicException) {}
+            return null;
+        }
+        public void SaveRoutes(IPAddress lan,IPAddress tail) {
+            if(Peer.Length!=64) return;
+            if(!Link.Private(lan)) lan=LastRoute(false);
+            var vpn=Link.Tail(tail)?tail:LastRoute(true);
+            Save("routes-laptop.bin",Encoding.ASCII.GetBytes(Peer.ToLowerInvariant()+"|"+lan+"|"+vpn));
+        }
         public void Forget() {
             lock (gate) {
                 File.Delete(Path.Combine(folder,"peer.bin"));
+                File.Delete(Path.Combine(folder,"routes-laptop.bin"));
                 trusted="";
             }
         }

@@ -4,7 +4,7 @@ The [network preview](MESH.md) integrates paired Windows and Android providers, 
 
 Three-device smoke acceptance passed with one CUDA and two distinct RPC devices, per-link graph and weight evidence and correct matched requests. Next measure sustained reliability and validate interruption and cleanup. See [the six configurations](TESTING.md).
 
-Resource auto-configuration requires live readings, honest CPU fallback, safe estimates, manual overrides, enforced launch limits and stable settings during a session. Test Windows and Android independently.
+Keep automatic local-first routing, Windows manual overrides and one-touch Android standby. Verify direct, relay and recovery paths on independent uplinks. Test Windows and Android independently.
 
 |Stage|Prerequisite|Exit evidence|
 |---|---|---|

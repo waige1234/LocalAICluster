@@ -8,17 +8,17 @@ Run a small GGUF locally or put part of the same model on a trusted Android CPU.
 
 ## Network scheduling preview
 
-Launch `LocalAICluster.cmd` on the prepared Windows host and open **多机调度**. [Pair and configure the workers](docs/MESH.md) before sending the pinned sample. The host measures approved USB and on-link LAN routes and can use an explicitly enabled Tailscale network. An independent job executes on one remote CPU. Joint mode checks actual graph work on every selected peer. A lost connection triggers bounded whole-request retries. [See the acceptance matrix](docs/TESTING.md) for physical Windows and Android results and outstanding WAN checks. Use APK version code 5 or newer for the tested phone TLS configuration.
+Launch `LocalAICluster.cmd` on the prepared Windows host and open **多机调度**. [Pair and configure the workers](docs/MESH.md) before sending the pinned sample. The host measures approved USB and on-link LAN routes before automatically falling back to a paired Tailscale route for either mode. An independent job executes on one remote CPU. Joint mode checks actual graph work on every selected peer. A lost connection triggers bounded whole-request retries. [See the acceptance matrix](docs/TESTING.md) for physical Windows and Android results and outstanding WAN checks. Use APK version code 6 or newer for one-touch startup and automatic address sharing.
 
 ## Three-device inference
 
-[Compare the six measured configurations](docs/TESTING.md). The latest [Android standby app](docs/ANDROID_CLIENT.md) provides user-started visible continuous operation and an optional timed mode. With the paired Windows worker and the authorized phone already active, run `python -m benchmark.trio trio` for the default split. The desktop, laptop and phone received 10, 15 and 6 layers. Both remote links performed graph operations. The small sample remained faster on local CUDA. Multi-day availability remains unverified.
+[Compare the six measured configurations](docs/TESTING.md). The latest [Android standby app](docs/ANDROID_CLIENT.md) provides user-started visible continuous operation with one start button. With the paired Windows worker and the authorized phone already active, run `python -m benchmark.trio trio` for the default split. The desktop, laptop and phone received 10, 15 and 6 layers. Both remote links performed graph operations. The small sample remained faster on local CUDA. Multi-day availability remains unverified.
 
 ## Windows laptop worker
 
 Use the same `LocalAICluster-Node.exe` on both PCs. Choose **提供算力** to start the laptop CPU worker and **连接节点** on the desktop to connect by private IPv4. Compare the peer codes on both screens. Pairing survives restart. Closing the app stops the endpoint. No Python or SSH is needed on the laptop. See [build and usage guide in Chinese](docs/WINDOWS_NODE.md) and [network details](docs/NETWORK.md). [Physical two-PC inference](docs/TESTING.md) passed with 16 layers on the desktop GPU and 15 on the laptop CPU. Equal weighting decoded at 12.61 tok/s. The fastest tested joint split reached 35.93 tok/s with just the output layer on the laptop. Local CUDA reached 778.41 tok/s on the same small model.
 
-Both [Windows](docs/WINDOWS_NODE.md) and [Android](docs/ANDROID_CLIENT.md) estimate CPU and memory budgets by default. Review live readings, or switch to manual mode before starting. Where Android CPU headroom is unavailable the UI labels the estimate. Running worker settings stay fixed until stopped.
+Both [Windows](docs/WINDOWS_NODE.md) and [Android](docs/ANDROID_CLIENT.md) estimate CPU and memory budgets by default. Windows offers manual adjustment before starting. Android uses conservative estimates when CPU headroom is unavailable. Running worker settings stay fixed until stopped.
 
 ## Quick start
 

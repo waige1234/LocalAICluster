@@ -11,7 +11,6 @@ import android.os.Process
 internal const val CHANNEL = "lac_usb_worker"
 internal const val NOTIFICATION = 7052
 internal const val STOP = "org.localaicluster.worker.STOP"
-internal const val CONTINUOUS = "continuous"
 internal const val STARTED_AT = "elapsedStart"
 internal const val THREADS = "threads"
 internal const val BUDGET = "softBudgetMiB"
@@ -87,8 +86,6 @@ class NodeService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        val continuous = intent.getBooleanExtra(CONTINUOUS, false)
-        val duration = if (continuous) "持续运行" else "90 秒测试"
         started = true
         val open = PendingIntent.getActivity(this, 0,
             Intent(this, NodeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
@@ -99,14 +96,12 @@ class NodeService : Service() {
         val notification = Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_upload)
             .setContentTitle("LocalAICluster · CPU")
-            .setContentText("$duration · CPU × $count · $limit MiB")
+            .setContentText("持续运行 · CPU × $count · $limit MiB")
             .setContentIntent(open)
             .setUsesChronometer(true)
             .addExtras(Bundle().apply {
-                for (key in listOf(LAN, WAN, JOINT)) putBoolean(key, intent.getBooleanExtra(key, false))
                 putInt(THREADS, count)
                 putInt(BUDGET, limit)
-                putBoolean(CONTINUOUS, continuous)
                 putLong(STARTED_AT, SystemClock.elapsedRealtime())
             })
             .setOngoing(true)
@@ -117,7 +112,6 @@ class NodeService : Service() {
         } else {
             startForeground(NOTIFICATION, notification)
         }
-        if (!continuous) main.postDelayed({ stopSelf() }, 90000L)
         main.post(object : Runnable {
             override fun run() {
                 val pssMiB = Debug.getPss() / 1024
@@ -134,8 +128,7 @@ class NodeService : Service() {
                 System.loadLibrary("lac_worker")
                 val pin = intent.getStringExtra(DESKTOP)
                 if (pin != null) {
-                    val peer = Peer(this, count, limit, pin, intent.getBooleanExtra(LAN, false),
-                        intent.getBooleanExtra(WAN, false), intent.getBooleanExtra(JOINT, false))
+                    val peer = Peer(this, count, limit, pin)
                     Thread({ try { peer.serve() } finally { main.post { stopSelf() } } }, "lac-peer").start()
                 }
                 runCpu(count)

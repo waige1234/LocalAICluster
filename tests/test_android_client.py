@@ -36,6 +36,18 @@ class AndroidClientTests(unittest.TestCase):
             "android.permission." + key for key in ("INTERNET", "FOREGROUND_SERVICE",
                                                      "FOREGROUND_SERVICE_SPECIAL_USE", "POST_NOTIFICATIONS")})
 
+    def test_one_touch_defaults(self):
+        ui = (NATIVE / "NodeActivity.kt").read_text("utf8")
+        service = (NATIVE / "NodeService.kt").read_text("utf8")
+        self.assertNotIn("CheckBox", ui)
+        self.assertNotIn("SeekBar", ui)
+        self.assertIn("pending = intent.getStringExtra", ui)
+        self.assertIn("pairing.getString(DESKTOP, null) == null", ui)
+        self.assertNotIn("90000L", service)
+        self.assertIn("!powered(this@NodeService)", service)
+        self.assertIn("pssMiB >= limit", service)
+        self.assertEqual(ET.fromstring(executable_manifest()).get(ANDROID + "versionCode"), "6")
+
     def test_uts_target_matches_library(self):
         uni = HERE / "uni"
         config = json.loads((uni / "manifest.json").read_text(encoding="utf-8"))

@@ -2,7 +2,11 @@
 
 Development preview. Read AGENTS.md and [roadmap](ROADMAP.md) first. Check git status, compare origin/main, then read [tests](TESTING.md) and private reports. Do not reuse previous pairing or backend permissions.
 
-## Active checkpoint · Multi-link preview
+## Active checkpoint · Paired defaults
+
+Android v6 is installed with the retained desktop identity. The operator started the service and it was left waiting in the background. USB and Wi-Fi authentication, address learning and physical stream recovery passed. Windows 0.5 passed local and simulated fallback checks. Verify the new EXE on the laptop. The dashboard uses local-first Tailscale fallback for both modes. Authenticate all three devices to a private tailnet and test a separate uplink before claiming WAN acceptance. See [tests](TESTING.md) and [setup](MESH.md).
+
+## Previous checkpoint · Multi-link preview
 
 Read [setup](MESH.md) and [evidence](TESTING.md). The network controller integrates operator-approved tasks through the dashboard. Host-to-laptop LAN joint inference and recovery after an active transfer interruption passed on the earlier provider. New Windows executables passed local CPU and CUDA integration. The shared ARM64 decoder passed on hardware. The new APK and AAR build passed. Continue from the following open items.
 
@@ -27,7 +31,7 @@ Read [setup](MESH.md) and [evidence](TESTING.md). The network controller integra
 Next, evaluate multi-day standby and sustained loads separately on authorized hardware. Check an actual handshake before scheduling. A retained notification may coexist with a frozen process.
 
 1. On the next authorized hardware session, use the [Windows EXE](WINDOWS_NODE.md) to check active interruption, task failure, clean reload and operator revocation. Only revoke a retained pair with permission.
-2. Re-test actual disconnect, pairing and recovery across USB and Wi-Fi. Keep raw RPC on loopback and WAN joint inference disabled by default.
+2. Re-test actual disconnect, pairing and recovery across USB and Wi-Fi. Keep raw RPC on loopback. Use only the paired private overlay for cross-network jobs.
 3. Expand the UI with operator-only management. Keep the native wrapper and custom-base tests separate. Verify remote CI and licenses before packaging. No release has been cut.
 
 ## Local state

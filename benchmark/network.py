@@ -26,7 +26,7 @@ def main():
         parser.error("Check private overlay consent")
     if args.mode == "joint" and wan and not args.allow_wan_joint:
         parser.error("Explicit --allow-wan-joint required for this test")
-    settings = dict(usb="usb" in args.routes, wan=wan, wide=args.allow_wan_joint)
+    settings = dict(automatic=False, usb="usb" in args.routes, wan=wan, wide=args.allow_wan_joint)
     if settings["usb"]:
         settings["phone"] = True
     for route in sorted(set(args.routes) - {"usb"}):

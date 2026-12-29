@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import re
 import secrets
+import socket
 import ssl
 import tempfile
 
@@ -33,6 +34,46 @@ def pin(peer):
     if not re.fullmatch("[0-9a-f]{64}", value):
         raise PermissionError
     return value
+
+
+def addresses(peer, expected):
+    """Only use private hints tied to this exact certificate."""
+    if peer not in ("phone", "laptop"):
+        raise ValueError
+    try:
+        old, lan, overlay = read("routes-" + peer + ".bin").decode("ascii").split("|")
+        if hmac.compare_digest(expected, old) and old:
+            return lan, overlay
+    except (FileNotFoundError, ValueError):
+        pass
+    if peer == "laptop":
+        try:
+            mode, address, _ = read("settings.bin").decode("ascii").split("|")
+            if mode == "host":
+                return ("", address) if address.startswith("100.") else (address, "")
+        except (FileNotFoundError, ValueError):
+            pass
+    return "", ""
+
+
+def remember(peer, expected, lan, overlay):
+    import win32crypt
+    if not hmac.compare_digest(expected, pin(peer)):
+        raise PermissionError
+    old_lan, old_wan = addresses(peer, expected)
+    path = folder() / ("routes-" + peer + ".bin")
+    current = lan or old_lan, overlay or old_wan
+    if current == (old_lan, old_wan) and path.exists():
+        return
+    data = "|".join((expected, *current)).encode("ascii")
+    protected = win32crypt.CryptProtectData(data, None, None, None, None, 0)
+    tmp = path.with_suffix("." + secrets.token_hex(12))
+    try:
+        with tmp.open("xb") as out:
+            out.write(protected)
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def identity():
@@ -66,13 +107,31 @@ def verify(der, expected):
         raise PermissionError
 
 
+def usb_identity(device, code):
+    """Verify the physical handset's displayed code against its live TLS certificate."""
+    if not re.fullmatch("[a-fA-F0-9]{16}", code):
+        raise ValueError
+    with device.forward(50055) as port, socket.create_connection(("127.0.0.1", port), timeout=7) as raw:
+        with client().wrap_socket(raw, server_hostname="LocalAICluster") as channel:
+            der = channel.getpeercert(binary_form=True)
+            digest = hashlib.sha256(der).hexdigest()
+            if not hmac.compare_digest(digest[:16], code.lower()):
+                raise PermissionError
+            verify(der, digest)
+            channel.sendall(b"\1")
+            if channel.recv(1) != b"\1":
+                raise PermissionError
+            return digest
+
+
 def pair_phone(action: str, code: str = "") -> dict:
     import win32crypt
     target = folder() / "phone.bin"
     if action == "forget":
         target.unlink(missing_ok=True)
+        (folder() / "routes-phone.bin").unlink(missing_ok=True)
         return {"forgotten": True}
-    device = UsbTransport.discover()
+    device = UsbTransport.discover(port=50055)
     if action == "open":
         local = identity()[2]
         device._run("shell", "am", "start", "-W", "-n", PACKAGE + "/org.localaicluster.worker.NodeActivity",
@@ -80,13 +139,12 @@ def pair_phone(action: str, code: str = "") -> dict:
         return {"desktop": local[:16].upper()}
     if action != "confirm" or not re.fullmatch("[a-fA-F0-9]{16}", code):
         raise ValueError
-    # Scope the read to our visible activity. Never log, persist or return a UI dump.
-    xml = device._run("exec-out", "uiautomator", "dump", "/dev/tty", timeout=15)
-    matches = re.findall(r'<node\b[^>]*package="' + re.escape(PACKAGE) +
-                         r'"[^>]*content-desc="LAC-pin-([a-f0-9]{64})"', xml)
-    if len(matches) != 1 or not hmac.compare_digest(matches[0][:16], code.lower()):
-        raise PermissionError
-    data = win32crypt.CryptProtectData(matches[0].encode(), None, None, None, None, 0)
-    with target.open("xb") as out:
-        out.write(data)
+    digest = usb_identity(device, code)
+    if target.exists():
+        if not hmac.compare_digest(pin("phone"), digest):
+            raise PermissionError
+    else:
+        data = win32crypt.CryptProtectData(digest.encode(), None, None, None, None, 0)
+        with target.open("xb") as out:
+            out.write(data)
     return {"paired": True}

@@ -16,7 +16,7 @@ try {
     $llama=(Get-Item '.private/desktop/llama.cpp-7b923e60af99239b876f33c192b736623ab573cf').FullName
     $notice=Get-Content "$llama/ggml/src/ggml-cpu/llamafile/sgemm.cpp" -TotalCount 21
     @("LocalAICluster", (Get-Content LICENSE -Raw), 'llama.cpp v1.2.0', (Get-Content "$llama/LICENSE" -Raw), $notice) | Set-Content -LiteralPath $notices -Encoding UTF8
-    $options=@('/nologo','/langversion:7.3','/platform:x64','/optimize+','/deterministic','/codepage:65001','/r:System.Security.dll','/r:System.Windows.Forms.dll','/r:System.Drawing.dll','/r:System.Core.dll',"/resource:$cpu,CPU","/resource:.private/desktop/build/bin/task.exe,Task","/resource:$notices,Notices")
+    $options=@('/nologo','/langversion:7.3','/platform:x64','/optimize+','/deterministic','/codepage:65001','/r:System.Security.dll','/r:System.Web.Extensions.dll','/r:System.Windows.Forms.dll','/r:System.Drawing.dll','/r:System.Core.dll',"/resource:$cpu,CPU","/resource:.private/desktop/build/bin/task.exe,Task","/resource:$notices,Notices")
     & "$PSScriptRoot/icon.ps1" "$PWD/.private/desktop/node.ico"
     $options+=@("/win32icon:.private/desktop/node.ico","/win32manifest:$PSScriptRoot/app.manifest")
     if ($Checks) {

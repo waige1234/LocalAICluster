@@ -156,12 +156,15 @@ class Control:
 
     def network_task(self, mode: str, phone: bool = False, laptop: bool = False,
                      usb: bool = False, phone_lan: str = "", laptop_lan: str = "",
-                     wan: bool = False, phone_wan: str = "", laptop_wan: str = "",
-                     wide: bool = False, prompt: str = "", tokens: int = 16,
+                     wan: bool = True, phone_wan: str = "", laptop_wan: str = "",
+                     wide: bool | None = None, prompt: str = "", tokens: int = 16,
+                     automatic: bool = True,
                      approved: bool = False) -> dict:
         import asyncio
         from scheduler.dispatch import dispatch
         from transport.mesh import validate
+        if wide is None:
+            wide = wan
         if not self.mesh or not approved or (wide and not wan):
             raise PermissionError
         if mode not in ("independent", "joint", "probe") or not 1 <= tokens <= 64:
@@ -180,9 +183,9 @@ class Control:
                 validate(lan, False)
             if overlay:
                 validate(overlay, True)
-            if not (wired or lan or overlay):
+            if not (automatic or wired or lan or overlay):
                 raise ValueError
-            configs[name] = (lan, overlay, wired)
+            configs[name] = (lan, overlay, wired, automatic, wan)
         if not configs:
             raise ValueError
         with self.lock:

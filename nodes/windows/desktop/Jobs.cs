@@ -53,7 +53,7 @@ namespace LocalAICluster {
             }
             s.WriteByte(1);
         }
-        public void Command(Stream s,int cmd,bool joint,CancellationToken stop) {
+        public void Command(Stream s,int cmd,byte[] addresses,CancellationToken stop) {
             var snapshot=new Capacity();
             snapshot.Sample();
             Thread.Sleep(80);
@@ -63,11 +63,15 @@ namespace LocalAICluster {
             if(cmd==3) {
                 WriteNumber(s,count);
                 WriteNumber(s,Math.Min(65535,Math.Min(memory,snapshot.Limit)));
-                s.WriteByte((byte)(joint?3:2));
-                for(int i=0;i<3;i++) s.WriteByte(ReadBytes(s,1)[0]);
+                s.WriteByte(3);
+                byte first=ReadBytes(s,1)[0];
+                bool requested=first==(byte)'r';
+                s.WriteByte(requested?(byte)'R':first);
+                for(int i=0;i<2;i++) s.WriteByte(ReadBytes(s,1)[0]);
                 var sample=ReadBytes(s,131072);
                 s.WriteByte(1);
                 s.Write(sample,0,sample.Length);
+                if(requested) s.Write(addresses,0,addresses.Length);
                 return;
             }
             if(cmd!=4) throw new InvalidDataException();

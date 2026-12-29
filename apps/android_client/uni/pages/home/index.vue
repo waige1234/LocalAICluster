@@ -3,11 +3,11 @@
     <text class="kicker">ARM64    /    CPU</text>
     <text class="headline">手机算力节点</text>
     <view class="card">
-      <text class="title">USB 连接</text>
-      <text class="detail">使用数据线接入可信电脑，确认 USB 调试授权。打开节点控制页后，可设置 CPU 线程和内存上限。</text>
+      <text class="title">自动连接</text>
+      <text class="detail">首次通过 USB 配对。启动后自动分配资源，优先使用本地链路，断线时可使用 Tailscale。</text>
       <button @click="open">打开节点控制页</button>
     </view>
-    <text class="detail">支持持续运行和 90 秒测试。请保持供电，可通过系统通知停止。Wi-Fi 与公网接入尚未启用。</text>
+    <text class="detail">保持供电即可持续待命，支持独立任务与联合推理。可通过系统通知停止。</text>
   </view>
 </template>
 <script setup>

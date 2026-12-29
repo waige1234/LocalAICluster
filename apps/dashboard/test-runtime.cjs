@@ -55,7 +55,7 @@ global.fetch = async (path, options) => {
       mutations.push(method);
       assert.equal(body.mode,'probe');
       assert.ok(body.approved && body.phone && body.usb);
-      assert.ok(!body.wan && !body.wide && !body.laptop && !body.prompt);
+      assert.ok(body.wan && body.wide && body.automatic && !body.laptop && !body.prompt);
       return response({links:[{peer:'phone',via:'usb',path:'',threads:2,memory:1024,rtt_ms:2,joint:true}]});
     case 'benchmark_node':
       mutations.push(method);

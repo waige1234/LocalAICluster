@@ -114,6 +114,11 @@ async def dispatch(mode, configs, prompt, tokens, wide):
                     if link is None:
                         link = await mesh.choose(ctx, choices, mode == "joint", wide)
                     if link and not (mode == "independent" and link.legacy):
+                        if len(settings) >= 4 and settings[3]:
+                            lan, vpn = link.hints
+                            paired.remember(name, link.expected,
+                                            link.address if link.kind == "lan" else lan,
+                                            link.address if link.kind == "wan" else vpn)
                         routes.append(link)
                 if len({r.node_id for r in routes}) != len(routes):
                     raise PermissionError
@@ -127,8 +132,12 @@ async def dispatch(mode, configs, prompt, tokens, wide):
                     previous = {routes[0].peer: routes[0].kind}
                     result = await independent(routes[0], ctx, prompt, tokens)
                 else:
-                    previous = {r.peer: r.kind for r in routes}
-                    result = await joint(routes, ctx, prompt, tokens)
+                    try:
+                        result = await joint(routes, ctx, prompt, tokens)
+                    finally:
+                        # One broken stream must not move healthy peers to a
+                        # metered overlay. Re-probe all if attribution is unclear.
+                        previous = {r.peer: r.kind for r in routes if len(routes) == 1 or r.interrupted}
                 return dict(**result, links=[r.summary() for r in routes], offline=missing,
                             attempts=attempt+1, failures=failures)
         except PermissionError:

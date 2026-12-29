@@ -13,26 +13,25 @@ import android.widget.*
 class NodeActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
     private val sensor = Headroom()
-    private lateinit var continuous: CheckBox
-    private lateinit var auto: CheckBox
-    private lateinit var advice: TextView
+    private val pairing by lazy { getSharedPreferences("network", MODE_PRIVATE) }
+    private var pending: String? = null
     private lateinit var state: TextView
-    private lateinit var start: Button
-    private lateinit var stop: Button
-    private lateinit var threads: SeekBar
-    private lateinit var budget: SeekBar
-    private lateinit var lan: CheckBox
-    private lateinit var wan: CheckBox
-    private lateinit var joint: CheckBox
-    private lateinit var trust: CheckBox
     private lateinit var links: TextView
+    private lateinit var identity: TextView
+    private lateinit var toggle: Button
+    private lateinit var forget: Button
+    private var waiting = false
     private val teal = Color.rgb(12, 106, 91)
     private val ink = Color.rgb(22, 42, 48)
+    private val muted = Color.rgb(68, 96, 98)
     private fun dp(px: Int) = (px * resources.displayMetrics.density).toInt()
     private fun style(fill: Int) = GradientDrawable().apply {
         setColor(fill)
         cornerRadius = dp(14).toFloat()
     }
+    private fun code(pin: String) = pin.take(16).uppercase().chunked(4).joinToString(" ")
+    private fun active() = getSystemService(NotificationManager::class.java).activeNotifications
+        .firstOrNull { it.id == NOTIFICATION && it.notification.channelId == CHANNEL }?.notification
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,133 +41,99 @@ class NodeActivity : Activity() {
         }
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(21), dp(14), dp(21), dp(18))
+            setPadding(dp(22), dp(18), dp(22), dp(24))
         }
         scroll.addView(column)
-        fun label(value: String, size: Int = 15, strong: Boolean = false): TextView {
-            return TextView(this).apply {
-                text = value
-                textSize = size.toFloat()
-                setTextColor(ink)
-                if (strong) setTypeface(typeface, Typeface.BOLD)
-                setPadding(0, dp(7), 0, dp(6))
-                column.addView(this)
-            }
+        fun label(value: String, size: Int, color: Int, card: Boolean = false) = TextView(this).apply {
+            text = value
+            textSize = size.toFloat()
+            setTextColor(color)
+            if (size >= 18) setTypeface(typeface, Typeface.BOLD)
+            setLineSpacing(dp(5).toFloat(), 1f)
+            val p = if (card) dp(15) else 0
+            if (card) background = style(Color.WHITE)
+            setPadding(p, p, p, p)
+            column.addView(this, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
         }
-        label("LocalAICluster     /     CPU", 15, true).setTextColor(teal)
-        label("手机算力节点", 25, true)
-        state = label("读取设备状态…", 16, true).apply {
-            background = style(Color.WHITE)
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-            setLineSpacing(dp(4).toFloat(), 1f)
-        }
-        val pairing = getSharedPreferences("network", MODE_PRIVATE)
-        val saved = pairing.getString(DESKTOP, null)
-        val candidate = intent.getStringExtra(DESKTOP)?.lowercase()
-            ?.takeIf { it.matches(Regex("[0-9a-f]{64}")) } ?: saved
-        val phone = runCatching { Credentials().pin }.getOrNull()
-        fun toggle(title: String) = CheckBox(this).apply {
-            text = title
-            setTextColor(teal)
-            textSize = 15f
-            column.addView(this)
-        }
-        val paired = candidate != null && phone != null
-        trust = toggle(if (paired) "信任台式机  " + candidate!!.take(16).uppercase().chunked(4).joinToString(" ")
-            else "在台式机控制台通过 USB 配对后可联网").apply {
-            isChecked = paired && candidate == saved
-            isEnabled = paired
-            tag = paired
-        }
-        links = label("", 13)
-        links.contentDescription = "LAC-pin-" + (phone ?: "")
-        links.tag = phone?.take(16)?.uppercase()?.chunked(4)?.joinToString(" ") ?: "不可用"
-        lan = toggle("局域网  ·  Wi-Fi")
-        wan = toggle("跨网私网  ·  Tailscale")
-        joint = toggle("允许跨网联合推理（流量较高）")
-        trust.setOnCheckedChangeListener { _, _ -> update() }
-        wan.setOnCheckedChangeListener { _, _ -> update() }
-        continuous = CheckBox(this).apply {
-            text = "持续运行  ·  取消勾选仅测试 90 秒"
+        fun action(click: () -> Unit) = Button(this).apply {
             textSize = 16f
-            setTextColor(teal)
-            isChecked = true
-            column.addView(this)
-        }
-        auto = CheckBox(this).apply {
-            text = "自动分配 CPU 和内存"
-            textSize = 17f
-            setTextColor(teal)
-            isChecked = true
-            setOnCheckedChangeListener { _, _ -> update() }
-            column.addView(this)
-        }
-        advice = label("", 14)
-        fun slider(title: String, steps: Int, unit: String, scale: Int): SeekBar {
-            val caption = label("", 16, true)
-            return SeekBar(this).apply {
-                min = 1
-                max = steps
-                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                    override fun onStartTrackingTouch(bar: SeekBar) {}
-                    override fun onStopTrackingTouch(bar: SeekBar) {}
-                    override fun onProgressChanged(bar: SeekBar, p: Int, user: Boolean) {
-                        caption.text = "$title    ${p * scale} $unit"
-                    }
-                })
-                progress = steps
-                column.addView(this)
-            }
-        }
-        threads = slider("CPU 线程", 2, "", 1)
-        budget = slider("内存软上限", 2, "MiB", 128).apply { min = 2 }
-        label("请核对双方识别码。独立任务首次缓存约 105 MB 模型。仅连接可信 USB 电脑，本机其他应用可能访问本机端口。断电、过热、内存不足或划掉应用会停止。", 13)
-        fun action(title: String, primary: Boolean, click: () -> Unit) = Button(this).apply {
-            text = title
-            textSize = 16f
-            setTextColor(if (primary) Color.WHITE else ink)
-            background = style(if (primary) teal else Color.WHITE)
             setOnClickListener { click() }
-            column.addView(this, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(12) })
+            column.addView(this, LinearLayout.LayoutParams(-1, dp(52)).apply { bottomMargin = dp(14) })
         }
-        start = action("启动节点", true) {
-            update()
-            if (!start.isEnabled) return@action
-            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(
-                Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 12)
-            } else if (canNotify(this)) {
-                val approved = if (trust.isChecked) candidate else null
-                pairing.edit().putString(DESKTOP, approved).apply()
-                startForegroundService(Intent(this, NodeService::class.java)
-                    .putExtra(DESKTOP, approved).putExtra(LAN, approved != null && lan.isChecked)
-                    .putExtra(WAN, approved != null && wan.isChecked)
-                    .putExtra(JOINT, wan.isChecked && joint.isChecked)
-                    .putExtra(CONTINUOUS, continuous.isChecked)
-                    .putExtra(THREADS, threads.progress).putExtra(BUDGET, budget.progress * 128))
-            } else {
-                Toast.makeText(this, "请先在系统设置中允许显示通知", Toast.LENGTH_LONG).show()
-            }
+        val phone = runCatching { Credentials().pin }.getOrNull()
+        // The exported launcher can suggest an identity, never replace an existing pairing.
+        if (phone != null && pairing.getString(DESKTOP, null) == null) {
+            pending = intent.getStringExtra(DESKTOP)?.lowercase()?.takeIf { it.matches(Regex("[0-9a-f]{64}")) }
         }
-        stop = action("停止节点", false) {
-            stopService(Intent(this, NodeService::class.java))
+        label("LocalAICluster     /     CPU", 15, teal)
+        label("手机算力节点", 26, ink)
+        state = label("", 17, ink, true)
+        toggle = action {
+            if (waiting) return@action
+            if (active() != null) {
+                stopService(Intent(this, NodeService::class.java))
+            } else if (pending != null) {
+                val candidate = pending!!
+                AlertDialog.Builder(this).setTitle("首次配对")
+                    .setMessage("请核对台式机识别码\n" + code(candidate) +
+                        "\n\n配对后自动接受该电脑的局域网和 Tailscale 推理任务。")
+                    .setNegativeButton("取消", null)
+                    .setPositiveButton("配对并启动") { _, _ ->
+                        pairing.edit().putString(DESKTOP, candidate).apply()
+                        pending = null
+                        launch()
+                    }.show()
+            } else launch()
         }
-        action("解除配对并清除本机模型缓存", false) {
-            if (stop.isEnabled) {
-                Toast.makeText(this, "请先停止节点", Toast.LENGTH_SHORT).show()
-            } else {
-                pairing.edit().clear().apply()
-                java.io.File(filesDir, "smol.gguf").delete()
-                intent.removeExtra(DESKTOP)
-                recreate()
-            }
+        links = label("", 15, ink, true)
+        identity = label("", 14, muted)
+        identity.contentDescription = "LAC-pin-" + (phone ?: "")
+        identity.tag = phone?.let { code(it) } ?: "不可用"
+        label("自动分配资源，支持独立任务和联合推理。保持供电，按主页键即可待命。断电、过热、内存不足或划掉应用会停止。", 14, muted)
+        forget = action {
+            if (active() != null || waiting) return@action
+            AlertDialog.Builder(this).setTitle("解除配对并删除缓存模型？")
+                .setNegativeButton("取消", null).setPositiveButton("解除配对") { _, _ ->
+                    pairing.edit().clear().apply()
+                    java.io.File(filesDir, "smol.gguf").delete()
+                    intent.removeExtra(DESKTOP)
+                    recreate()
+                }.show()
+        }.apply {
+            text = "解除配对并清除缓存"
+            setTextColor(muted)
+            background = style(Color.TRANSPARENT)
         }
         setContentView(scroll)
     }
 
+    private fun launch() {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(
+            Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 12)
+            return
+        }
+        if (!canNotify(this)) {
+            Toast.makeText(this, "请先在系统设置中允许显示通知", Toast.LENGTH_LONG).show()
+            return
+        }
+        val snapshot = Resources(this, sensor.read(this))
+        if (snapshot.blocked || !powered(this) || active() != null) return
+        waiting = true
+        startForegroundService(Intent(this, NodeService::class.java)
+            .putExtra(DESKTOP, pairing.getString(DESKTOP, null))
+            .putExtra(THREADS, snapshot.plan.threads).putExtra(BUDGET, snapshot.plan.limit))
+        toggle.isEnabled = false
+        toggle.postDelayed({ waiting = false; update() }, 1500)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, results: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, results)
+        if (requestCode == 12 && results.firstOrNull() == PackageManager.PERMISSION_GRANTED) launch()
+    }
+
     private fun update() {
-        val active = getSystemService(NotificationManager::class.java).activeNotifications
-            .firstOrNull { it.id == NOTIFICATION && it.notification.channelId == CHANNEL }?.notification
+        val active = active()
         val snapshot = Resources(this, sensor.read(this))
         val plan = snapshot.plan
         val plugged = powered(this)
@@ -177,55 +142,37 @@ class NodeActivity : Activity() {
             active != null -> {
                 val now = SystemClock.elapsedRealtime()
                 val seconds = (now - active.extras.getLong(STARTED_AT, now)).coerceAtLeast(0) / 1000
-                val mode = if (active.extras.getBoolean(CONTINUOUS)) "持续运行" else "限时测试"
-                "$mode  %02d:%02d:%02d".format(seconds / 3600, seconds / 60 % 60, seconds % 60)
+                "持续运行  %02d:%02d:%02d".format(seconds / 3600, seconds / 60 % 60, seconds % 60)
             }
-            !plugged -> "请连接 USB 供电"
+            waiting -> "正在启动…"
+            !plugged -> "请连接电源"
             snapshot.blocked -> "内存不足或温度偏高，暂缓启动"
             else -> "就绪"
         }
-        val cpu = plan.headroom?.let { "系统余量 " + it.toInt() + "%" } ?: "系统未提供空闲率"
-        state.text = "$status    ·    热状态 $heat" + (if (snapshot.saver) "    省电中" else "") +
-            "\nCPU  " + plan.cores + " 个逻辑核    ·    $cpu" +
-            "\n内存  可用 " + plan.free + " / " + plan.total + " MiB"
-        val count = active?.extras?.getInt(THREADS) ?: 0
-        val limit = active?.extras?.getInt(BUDGET) ?: 0
-        val running = active != null
-        threads.max = maxOf(plan.maxThreads, count)
-        budget.max = maxOf(2, plan.limit / 128, limit / 128)
-        if (running && count > 0 && limit > 0) {
-            threads.progress = count
-            budget.progress = limit / 128
-        } else if (!running && auto.isChecked) {
-            threads.progress = plan.threads
-            budget.progress = maxOf(2, plan.limit / 128)
+        val count = active?.extras?.getInt(THREADS) ?: plan.threads
+        val limit = active?.extras?.getInt(BUDGET) ?: plan.limit
+        state.text = "$status    ·    热状态 $heat\n自动分配    $count 线程    $limit MiB\n可用内存    ${plan.free} / ${plan.total} MiB"
+        val saved = pairing.getString(DESKTOP, null)
+        val addresses = runCatching { routes() }.getOrDefault(emptyList())
+        val lan = addresses.firstOrNull { it.isSiteLocalAddress }?.hostAddress ?: "未连接"
+        val vpn = addresses.firstOrNull { !it.isSiteLocalAddress }?.hostAddress ?: "等待连接"
+        links.text = if (saved != null) "局域网优先    $lan\nTailscale 备用    $vpn\n跨网联合推理可能产生较大流量"
+            else "仅限可信 USB。通过台式机控制台首次配对后自动联网。"
+        identity.text = "本机    " + identity.tag + "\n" + when {
+            saved != null -> "已配对    " + code(saved)
+            pending != null -> "待核对    " + code(pending!!)
+            else -> "尚未配对"
         }
-        val basis = if (plan.headroom == null) "无余量读数，保守使用至多 2 线程" else "按 CPU 余量和热状态估算"
-        advice.text = when {
-            running -> "下方为本次生效值。停止后可重新分配。"
-            snapshot.blocked -> "暂不可启动。为系统预留 " + plan.reserve + " MiB。"
-            else -> basis + "，预留 " + plan.reserve + " MiB。\n建议 " +
-                plan.threads + " 线程 · " + plan.limit + " MiB，启动后固定。"
+        toggle.text = when {
+            active != null -> "停止节点"
+            pending != null -> "核对并启动"
+            else -> "启动节点"
         }
-        start.isEnabled = !running && plugged && !snapshot.blocked
-        stop.isEnabled = running
-        trust.isEnabled = !running && trust.tag == true
-        lan.isEnabled = !running && trust.isChecked
-        wan.isEnabled = lan.isEnabled
-        joint.isEnabled = wan.isEnabled && wan.isChecked
-        if (active != null) {
-            lan.isChecked = active.extras.getBoolean(LAN)
-            wan.isChecked = active.extras.getBoolean(WAN)
-            joint.isChecked = active.extras.getBoolean(JOINT)
-        }
-        val addresses = runCatching { routes(true, true).joinToString("  ") { it.hostAddress ?: "" } }.getOrDefault("")
-        links.text = "本机  " + links.tag + "\n网络地址  " + addresses.ifEmpty { "无" }
-        continuous.isEnabled = !running
-        if (active != null) continuous.isChecked = active.extras.getBoolean(CONTINUOUS)
-        auto.isEnabled = !running
-        threads.isEnabled = !running && !auto.isChecked
-        budget.isEnabled = threads.isEnabled
-        for (button in listOf(start, stop)) button.alpha = if (button.isEnabled) 1f else 0.45f
+        toggle.isEnabled = !waiting && (active != null || plugged && !snapshot.blocked)
+        toggle.setTextColor(if (active == null) Color.WHITE else teal)
+        toggle.background = style(if (active == null) teal else Color.WHITE)
+        toggle.alpha = if (toggle.isEnabled) 1f else 0.5f
+        forget.visibility = if (saved != null && active == null && !waiting) android.view.View.VISIBLE else android.view.View.GONE
     }
 
     override fun onResume() {

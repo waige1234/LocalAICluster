@@ -57,6 +57,16 @@ class Policy(unittest.TestCase):
         _placement(io.BytesIO(b"input secret\nlayer 1 assigned to device CUDA0, secret\n"), lines)
         self.assertEqual(lines, ["layer 1 assigned to device CUDA0"])
 
+    def test_authenticated_hints_only(self):
+        data = bytes([10, 1, 2, 3, 100, 90, 1, 2])
+        self.assertEqual(mesh.decode_hints(data), (".".join(["10", "1", "2", "3"]), "100.90.1.2"))
+        self.assertEqual(mesh.decode_hints(bytes(8)), ("", ""))
+        for bad in [data[:7], bytes([127, 0, 0, 1]) + data[4:], data[:4] + bytes([8, 8, 8, 8])]:
+            with self.assertRaises(ConnectionError):
+                mesh.decode_hints(bad)
+        with patch.object(paired, "read", return_value=b"old|fixture|fixture"):
+            self.assertEqual(paired.addresses("phone", "other"), ("", ""))
+
     def test_explicit_authorization(self):
         self.assertNotIn("network_task", TOOLS)
         with tempfile.TemporaryDirectory() as tmp:
@@ -67,11 +77,17 @@ class Policy(unittest.TestCase):
                     call = lambda **kw: http.post("/api/network_task", json=dict(mode="probe", **kw),
                                                   headers={"Authorization": "Bearer "+"s"*40}).status_code
                     self.assertEqual(call(phone=True, usb=True), 403)
-                    self.assertEqual(call(approved=True, phone=True, phone_wan="100.64.1.1"), 403)
-                    self.assertEqual(call(approved=True, wide=True), 403)
+                    self.assertEqual(call(approved=True, wan=False, phone=True, phone_wan="100.64.1.1"), 403)
+                    self.assertEqual(call(approved=True, wan=False, wide=True), 403)
                     self.assertEqual(call(approved=True, laptop=True, laptop_lan="203.0.113.8"), 400)
                     self.assertEqual(call(approved=True, phone=True, usb=1), 400)
                     self.assertEqual(call(approved=True, tokens=999), 400)
+                    with patch.object(jobs, "dispatch", return_value={"links": []}) as run:
+                        self.assertEqual(call(approved=True, laptop=True), 200)
+                        self.assertEqual(run.await_args.args[1]["laptop"], ("", "", False, True, True))
+                        self.assertTrue(run.await_args.args[-1])
+                        self.assertEqual(call(approved=True, laptop=True, wan=False), 200)
+                        self.assertFalse(run.await_args.args[-1])
             finally:
                 control.close()
 
@@ -88,7 +104,7 @@ class Selection(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(PermissionError):
                 await mesh.choose(None, [usb, vpn], False, False)
 
-    async def test_joint_requires_consent_speed_and_direct(self):
+    async def test_joint_defaults_allow_overlay_with_peer_support(self):
         class Echo:
             def __init__(self, flag):
                 self.buf = struct.pack(">HHB", 3, 512, flag)
@@ -103,7 +119,7 @@ class Selection(unittest.IsolatedAsyncioTestCase):
                 data, self.buf = self.buf[:n], self.buf[n:]
                 return data
 
-        for flag, path, allow, ok in [(3, "relay", True, False), (3, "direct", False, False),
+        for flag, path, allow, ok in [(3, "relay", True, True), (3, "direct", False, False),
                                       (2, "direct", True, False), (3, "direct", True, True)]:
             @asynccontextmanager
             async def channel(*args):
@@ -112,6 +128,47 @@ class Selection(unittest.IsolatedAsyncioTestCase):
             with patch.object(mesh.Route, "channel", channel), patch.object(mesh, "tailscale", return_value=("", path)):
                 route = await link("wan").measure(None, allow)
                 self.assertEqual(route.joint, ok)
+
+    async def test_local_priority_then_wan_then_local(self):
+        lan, vpn = link("lan"), link("wan")
+        with patch.object(mesh.Route, "measure", new_callable=AsyncMock) as measure:
+            measure.side_effect = [None, ConnectionError, None, None]
+            for expected in (lan, vpn, lan):
+                self.assertIs(await mesh.choose(None, [vpn, lan], True, True), expected)
+            self.assertEqual(measure.await_count, 4)
+
+    async def test_reconnect_joint_after_lan_failure(self):
+        lan, vpn = link("lan"), link("wan")
+        with (patch.object(paired, "client"), patch.object(mesh, "candidates", return_value=[lan, vpn]),
+              patch.object(mesh.Route, "measure", new_callable=AsyncMock),
+              patch.object(jobs, "joint", side_effect=[ConnectionError, {"text": "ok"}]) as job,
+              patch.object(asyncio, "sleep", new_callable=AsyncMock)):
+            result = await jobs.dispatch("joint", {"phone": ()}, "input", 8, True)
+            self.assertEqual(result["attempts"], 2)
+            self.assertEqual([a.args[0][0].kind for a in job.await_args_list], ["lan", "wan"])
+
+    async def test_joint_retry_keeps_unaffected_peer_local(self):
+        def choices(stack, name):
+            for kind in ("lan", "wan"):
+                route = link(kind, name=name)
+                if name == "laptop":
+                    route.expected = "b" * 64
+                yield route
+
+        seen = []
+        async def run(routes, *args):
+            seen.append([r.kind for r in routes])
+            if len(seen) == 1:
+                routes[0].interrupted = True
+                raise ConnectionError
+            return {"text": "ok"}
+
+        with (patch.object(paired, "client"), patch.object(mesh, "candidates", choices),
+              patch.object(mesh.Route, "measure", new_callable=AsyncMock),
+              patch.object(jobs, "joint", run), patch.object(asyncio, "sleep", new_callable=AsyncMock)):
+            result = await jobs.dispatch("joint", {"phone": (), "laptop": ()}, "input", 8, True)
+            self.assertEqual(result["attempts"], 2)
+            self.assertEqual(seen, [["lan", "lan"], ["wan", "lan"]])
 
     async def test_legacy_windows_lan_only(self):
         class Reader:

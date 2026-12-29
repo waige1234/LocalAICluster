@@ -13,7 +13,7 @@ using System.Windows.Forms;
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly: AssemblyTitle("LocalAICluster Windows 节点")]
 [assembly: AssemblyProduct("LocalAICluster")]
-[assembly: AssemblyVersion("0.4.0.0")]
+[assembly: AssemblyVersion("0.5.0.0")]
 
 namespace LocalAICluster {
     static class Program {
@@ -50,9 +50,12 @@ namespace LocalAICluster {
         readonly TextBox address;
         readonly NumericUpDown threads,cap;
         readonly Capacity capacity=new Capacity();
-        readonly CheckBox auto,wan,wide;
+        readonly Button adjust;
+        readonly Label network;
+        bool automatic=true;
         Link overlay;
-        IPAddress tunnel;
+        string adapter;
+        bool Running { get { return link!=null || worker!=null; } }
         readonly Label cpuInfo,ramInfo,advice;
         bool ReadyToRun {
             get {return capacity.Ready && cap.Value<=capacity.Limit;}
@@ -111,7 +114,9 @@ namespace LocalAICluster {
             cpuInfo=Line(live,"",12,4,355,28,navy,10,true);
             ramInfo=Line(live,"",12,32,527,26,navy);
             advice=Line(live,"",12,58,527,26,muted,9);
-            auto=Place(new CheckBox{Text="自动分配",Checked=true,ForeColor=blue},live,426,5,118,27);
+            adjust=Place(new Button{Text="手动调整",FlatStyle=FlatStyle.Flat,ForeColor=blue},live,401,4,136,29);
+            adjust.FlatAppearance.BorderSize=0;
+            adjust.Click+=(s,e)=>{automatic=!automatic;ControlsState();};
             capacity.Sample();
             Line(this,"CPU 线程",24,314,110,30,navy,10,true);
             threads=Place(new NumericUpDown{Minimum=1,Maximum=Capacity.Cores,Value=id.Threads},this,146,316,82,30);
@@ -131,14 +136,11 @@ namespace LocalAICluster {
                     catch(IOException) {state.Text="未能删除配对记录，请检查账户权限";}
                 }
             });
-            wan=Place(new CheckBox{Text="同时启用 Tailscale 私网",ForeColor=blue},this,26,531,252,33);
-            wide=Place(new CheckBox{Text="允许跨网联合推理（高流量）",ForeColor=blue},this,283,531,298,33);
-            wan.CheckedChanged+=(s,e)=>ControlsState();
+            network=Line(this,"",24,531,555,33,blue,10,true);
             Line(this,"独立任务首次缓存约 105 MB。多机调度请打开主控台。",24,569,463,32,muted,9);
             var licenses=Place(new LinkLabel{Text="软件许可",LinkColor=blue,TextAlign=ContentAlignment.MiddleRight},this,475,569,103,32);
             licenses.LinkClicked+=(s,e)=>Notices();
-            auto.CheckedChanged+=(s,e)=>ControlsState();
-            cap.ValueChanged+=(s,e)=>{if(!auto.Checked) RefreshState();};
+            cap.ValueChanged+=(s,e)=>{if(!automatic) RefreshState();};
             Mode(id.LastMode!="host");
             timer.Interval=1000;
             timer.Tick+=(s,e)=>{capacity.Sample();RefreshState();};
@@ -169,8 +171,8 @@ namespace LocalAICluster {
             provide=serve;
             node.BackColor=serve?navy:light; host.BackColor=serve?light:navy;
             node.ForeColor=serve?Color.White:navy; host.ForeColor=serve?navy:Color.White;
-            guide.Text=serve?"选择与台式机同一网络的地址，启动后把这个地址填到台式机。":
-                "请输入笔记本上显示的 IPv4 地址。线程和内存由笔记本设置。";
+            guide.Text=serve?"选择本机局域网地址。配对后自动启用 Tailscale 备用链路。":
+                "首次配对使用局域网地址。已配对时可填写 Tailscale 地址。";
             caption.Text=serve?"本机 IPv4":"笔记本 IPv4";
             interfaces.Visible=serve; address.Visible=!serve;
             if(serve) RefreshAddresses();
@@ -178,42 +180,64 @@ namespace LocalAICluster {
             ControlsState();
         }
         void ControlsState() {
-            bool idle=!busy && link==null;
+            bool idle=!busy && !Running;
             node.Enabled=host.Enabled=interfaces.Enabled=address.Enabled=idle;
             if(!idle) {node.BackColor=provide?Color.LightSteelBlue:light;host.BackColor=provide?light:Color.LightSteelBlue;}
             else {node.BackColor=provide?navy:light;host.BackColor=provide?light:navy;}
-            auto.Enabled=idle && provide;
-            wan.Enabled=idle && provide && identity.Peer.Length>0;
-            wide.Enabled=wan.Enabled && wan.Checked;
-            if(idle && !wan.Enabled) wan.Checked=false;
-            if(idle && !wide.Enabled) wide.Checked=false;
-            threads.Enabled=cap.Enabled=idle && provide && !auto.Checked;
+            adjust.Enabled=idle && provide;
+            adjust.Text=automatic?(idle?"手动调整":"自动分配"):"恢复自动";
+            threads.Enabled=cap.Enabled=idle && provide && !automatic;
             reset.Enabled=idle && identity.Peer.Length>0;
-            start.Text=link!=null?(provide?"停止节点":"断开连接"):(provide?"启动节点":"连接并验证");
+            start.Text=Running?(provide?"停止节点":"断开连接"):(provide?"启动节点":"连接并验证");
             RefreshState();
         }
+        byte[] Hints() {
+            return Routes.Hints(link?.Address,overlay?.Address);
+        }
         void RefreshOverlay() {
-            if(!provide || worker==null || !wan.Checked || link==null) return;
+            network.Text="局域网优先  ·  Tailscale 自动备用  ·  支持联合推理";
+            if(!provide || worker==null) return;
+            int revision=generation;
+            Action<string> update=text=>Post(revision,()=>state.Text=text);
             try {
-                var ip=NetworkInterface.GetAllNetworkInterfaces().Where(n=>n.OperationalStatus==OperationalStatus.Up &&
-                    (n.Name=="Tailscale" || n.Description.StartsWith("Tailscale",StringComparison.OrdinalIgnoreCase)))
-                    .SelectMany(n=>n.GetIPProperties().UnicastAddresses).Select(u=>u.Address).FirstOrDefault(Link.Tail);
-                if(overlay!=null && !tunnel.Equals(ip)) {overlay.Dispose();overlay=null;}
-                if(overlay==null && ip!=null) {
-                    int revision=generation;
-                    overlay=new Link(identity,true,ip,worker.Port,Link.Service,c=>false,
-                        text=>Post(revision,()=>state.Text=text),cpu:worker,vpn:true,allowJoint:wide.Checked);
-                    tunnel=ip;
+                var ip=identity.Peer.Length==0?null:Routes.TailAddress();
+                if(overlay!=null && !overlay.Address.Equals(ip)) {overlay.Dispose();overlay=null;}
+                if(overlay==null && ip!=null)
+                    overlay=new Link(identity,true,ip,worker.Port,Link.Service,c=>false,update,
+                        cpu:worker,vpn:true,advertised:Hints);
+            } catch(Exception) {network.Text="私网连接失败，重试中";}
+            try {
+                // Follow DHCP on the selected adapter without binding to other networks.
+                if(adapter==null) {
+                    adapter=NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(n=>
+                        n.OperationalStatus==OperationalStatus.Up &&
+                        (n.NetworkInterfaceType==NetworkInterfaceType.Ethernet ||
+                         n.NetworkInterfaceType==NetworkInterfaceType.Wireless80211) &&
+                        n.GetIPProperties().GatewayAddresses.Count>0 &&
+                        n.GetIPProperties().UnicastAddresses.Any(u=>Link.Private(u.Address)))?.Id;
                 }
-                wan.Text=overlay==null?"等待 Tailscale 连接":"私网 "+ip;
-            } catch(Exception) {wan.Text="私网连接失败，重试中";}
+                var lan=NetworkInterface.GetAllNetworkInterfaces()
+                    .Where(n=>n.OperationalStatus==OperationalStatus.Up && n.Id==adapter)
+                    .SelectMany(n=>n.GetIPProperties().UnicastAddresses).Select(u=>u.Address)
+                    .Where(Link.Private).OrderByDescending(a=>a.Equals(link?.Address)).FirstOrDefault();
+                if(link!=null && !link.Address.Equals(lan)) {link.Dispose();link=null;}
+                if(link==null && lan!=null) {
+                    link=new Link(identity,true,lan,worker.Port,Link.Service,code=>Confirm(revision,code),update,
+                        cpu:worker,advertised:Hints);
+                    if(!interfaces.Items.Contains(lan.ToString())) interfaces.Items.Add(lan.ToString());
+                    interfaces.SelectedItem=lan.ToString();
+                }
+            } catch(Exception) {network.Text="局域网绑定失败，重试中";}
+            if(!network.Text.Contains("失败")) network.Text=(link==null?"局域网等待恢复":"局域网优先")+
+                (identity.Peer.Length==0?"  ·  配对后自动启用 Tailscale":
+                overlay==null?"  ·  等待 Tailscale 上线":"  ·  Tailscale "+overlay.Address+"  ·  联合推理");
         }
         void RefreshState() {
             RefreshOverlay();
             if(worker!=null && !worker.Alive) {End("CPU 进程已退出，请检查内存上限后重试");return;}
             cpuInfo.Text="本机 CPU  "+Capacity.Cores+" 逻辑核   ·   "+capacity.Activity;
             ramInfo.Text="内存 (MiB)   可用 "+capacity.Free+" / "+capacity.Total+"     可提交 "+capacity.Commit+"     预留 "+capacity.Reserve;
-            if(link==null && !busy && auto.Checked) {
+            if(!Running && !busy && automatic) {
                 threads.Value=Math.Max(1,capacity.Threads);
                 cap.Maximum=Math.Max(512,capacity.Total);
                 cap.Value=Math.Max(512,capacity.Limit);
@@ -221,16 +245,16 @@ namespace LocalAICluster {
             advice.Text=!provide?"以上是台式机资源。远端计算参数由笔记本设置。":
                 worker!=null?"下方为当前生效上限，停止再启动时重新分配。":
                 !capacity.Ready?"可用内存或提交额度不足，暂缓启动":
-                !ReadyToRun?"请把内存调至 "+capacity.Limit+" MiB 以内，或勾选自动分配":
+                !ReadyToRun?"请把内存调至 "+capacity.Limit+" MiB 以内，或恢复自动分配":
                 "建议  "+capacity.Threads+" 线程  ·  "+capacity.Limit+" MiB    启动后固定，停止再启动可更新";
-            start.Enabled=!busy && (link!=null || !provide || ReadyToRun);
+            start.Enabled=!busy && (Running || !provide || ReadyToRun);
             start.BackColor=start.Enabled?blue:light;
-            test.Enabled=!busy && link==null && (!provide || ReadyToRun);
+            test.Enabled=!busy && !Running && (!provide || ReadyToRun);
             peer.Text="已配对设备      "+Identity.Label(identity.Peer);
-            if(link==null) stats.Text="首次连接时，请在两台电脑上分别核对对方的识别码。";
+            if(!Running) stats.Text="首次连接时，请在两台电脑上分别核对对方的识别码。";
             else {
                 string usage=provide?("CPU 进程占用 "+worker.Memory+" MiB"):"本机接口  127.0.0.1:50062";
-                stats.Text=usage+"       已传输 "+(Interlocked.Read(ref link.Bytes)/1024.0).ToString("0.0")+" KiB";
+                stats.Text=usage+"       已传输 "+(((link==null?0:Interlocked.Read(ref link.Bytes))+(overlay==null?0:Interlocked.Read(ref overlay.Bytes)))/1024.0).ToString("0.0")+" KiB";
                 var power=SystemInformation.PowerStatus;
                 if(provide && power.PowerLineStatus==PowerLineStatus.Offline && power.BatteryLifePercent>=0
                     && power.BatteryLifePercent<=0.20f) End("电量不足，已停止节点。接通电源后可重新启动");
@@ -277,11 +301,14 @@ namespace LocalAICluster {
             return false;
         }
         void StartOrStop(object sender,EventArgs e) {
-            if(link!=null) {End("已停止");return;}
+            if(Running) {End("已停止");return;}
             IPAddress ip;
             string value=(provide?interfaces.Text:address.Text).Trim();
-            if(!IPAddress.TryParse(value,out ip) || !Link.Private(ip) || value!=ip.ToString()) {
-                state.Text="请选择或输入有效的局域网 IPv4 地址";return;
+            bool tailOnly=provide && identity.Peer.Length>0 && value.Length==0 && Routes.TailAddress()!=null;
+            if(tailOnly) ip=IPAddress.None;
+            else if(!IPAddress.TryParse(value,out ip) || value!=ip.ToString() ||
+                !(Link.Private(ip) || (!provide && identity.Peer.Length==64 && Link.Tail(ip)))) {
+                state.Text="请输入有效的局域网地址或已配对节点的私网地址";return;
             }
             capacity.Sample();RefreshState();
             if(provide && !ReadyToRun) return;
@@ -289,13 +316,20 @@ namespace LocalAICluster {
             stopping=false;
             try {
                 int count=(int)threads.Value;
-                if(provide) worker=new Worker(root,count,(int)cap.Value);
-                identity.Settings(provide,ip,count);
-                var current=link=new Link(identity,provide,ip,provide?worker.Port:Link.HostPort,Link.Service,
-                    code=>Confirm(revision,code),text=>Post(revision,()=>state.Text=text),cpu:worker);
-                state.Text=provide?"节点已启动，等待台式机连接":"正在连接，请留意两端的配对提示…";
-                ControlsState();
-                if(!provide) {
+                if(provide) {
+                    adapter=NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(n=>
+                        n.GetIPProperties().UnicastAddresses.Any(u=>u.Address.Equals(ip)))?.Id;
+                    worker=new Worker(root,count,(int)cap.Value);
+                    if(!tailOnly) identity.Settings(true,ip,count);
+                    state.Text="节点已启动，等待台式机连接";
+                    ControlsState();
+                    if(link==null && overlay==null) End("没有可用连接，请检查网卡和端口后重试");
+                } else {
+                    identity.Settings(false,ip,count);
+                    var current=link=new Link(identity,false,ip,Link.HostPort,Link.Service,
+                        code=>Confirm(revision,code),text=>Post(revision,()=>state.Text=text));
+                    state.Text="正在连接，请留意两端的配对提示…";
+                    ControlsState();
                     Task.Run(()=>{
                         try {
                             current.Check();Worker.Probe(Link.HostPort);
@@ -311,7 +345,6 @@ namespace LocalAICluster {
         void End(string message) {
             stopping=true; ++generation;
             if(overlay!=null) {overlay.Dispose();overlay=null;}
-            wan.Text="同时启用 Tailscale 私网";
             if(link!=null) {link.Dispose();link=null;}
             if(worker!=null) {worker.Dispose();worker=null;}
             ControlsState();state.Text=message;

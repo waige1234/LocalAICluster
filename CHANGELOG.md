@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Simplified paired Android and Windows workers. One start enables continuous phone standby, resource allocation, LAN and automatic Tailscale fallback in both modes. First pairing checks the live phone certificate over USB. The host remembers protected route hints and rechecks local routes on each job.
+
 - Fixed Android TLS signing on a physical handset with a new Keystore EC identity. Verified the development-signed in-place update, USB and Wi-Fi connections, independent CPU generation and automatic three-device placement. The APK signer and Windows computer pair were retained.
 - Added dashboard-based route selection, reconnection and whole-job retries. Added paired Android networking, optional Tailscale endpoints, bounded independent CPU generation and measured joint execution. Verified host LAN recovery, Android decoder hardware and local Windows providers. Physical private-overlay tests remain open.
 - Removed the unnecessary offline hostname lookup in the legacy SSH listener.

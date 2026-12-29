@@ -202,7 +202,7 @@
           ]),
         ],ready?h('span',{class:'offline'},'SmolLM2 135M'):null);
       };
-      const m=reactive({phone:false,laptop:false,usb:true,wan:false,wide:false,
+      const m=reactive({phone:false,laptop:false,usb:true,
         phone_lan:'',laptop_lan:'',phone_wan:'',laptop_wan:'',prompt:'',code:'',info:'',result:null});
       const peerName = n=>n==='phone'?'手机':'笔记本';
       const check = (name,title,disabled=false)=>h('label',{class:'toggle'},[
@@ -214,19 +214,19 @@
         if(action==='forget'&&!window.confirm('解除本机与手机的网络配对？手机端请另行解除。')) return;
         m.info='';
         const data=await api('pair_network_phone',{action,code:m.code.replaceAll(' ','')});
-        m.info=data.desktop?'台式机识别码 '+data.desktop+'。请核对手机后填写手机本机码。':
-          data.paired?'已配对。请在手机上信任本机并启动节点。':'已解除网络配对。';
+        m.info=data.desktop?'台式机识别码 '+data.desktop+'。请在手机核对并启动，再填写手机本机码。':
+          data.paired?'已完成双向核对，之后直接启动即可。':'已解除网络配对。';
         m.code='';
       });
       const dispatch = mode=>run(async()=>{
         const names=['laptop','phone'].filter(n=>m[n]).map(peerName).join('、');
         const title={probe:'检测连接',joint:'与台式机联合推理',independent:'自动选择一台独立推理'}[mode];
         if(!window.confirm(names+' · '+title+'？'+(mode==='probe'?'':' 仅运行 SmolLM2 135M。首次独立任务会缓存约 105 MB 模型。失败最多重试两次。')+
-            (m.wan?' 允许使用 Tailscale，可能产生流量。':''))) return;
+            ' 本地链路不可用时自动走 Tailscale，可能产生额外流量。')) return;
         m.result=null;
-        const {phone,laptop,usb,wan,phone_lan,laptop_lan}=m;
-        m.result=await api('network_task',{mode,approved:true,phone,laptop,usb,wan,phone_lan,laptop_lan,
-          wide:wan&&m.wide,phone_wan:wan?m.phone_wan:'',laptop_wan:wan?m.laptop_wan:'',
+        const {phone,laptop,usb,phone_lan,laptop_lan}=m;
+        m.result=await api('network_task',{mode,approved:true,phone,laptop,usb,wan:true,phone_lan,laptop_lan,
+          wide:true,automatic:true,phone_wan:m.phone_wan,laptop_wan:m.laptop_wan,
           prompt:mode==='probe'?'':m.prompt});
       });
       const network = r=>{
@@ -239,10 +239,10 @@
               field('code','手机本机码',19),btn('核对并配对',pair('confirm'),state.busy),
               btn('解除配对',pair('forget'),state.busy,'danger')]),m.info&&note(m.info)]),
           div('runtime-actions',[check('laptop','笔记本'),check('phone','手机'),check('usb','允许 USB',!m.phone)]),
-          div('runtime-actions',[check('wan','允许 Tailscale 私网'),check('wide','允许跨网联合推理',!m.wan)]),
-          ...['laptop','phone'].filter(n=>m[n]).map(n=>div('fields',[
-            field(n+'_lan',peerName(n)+' · 局域网 IPv4'),m.wan&&field(n+'_wan',peerName(n)+' · 私网 IPv4')])),
-          note('不使用的地址留空。跨网联合需要双方同意、直连和低延迟。断线后重新检测并整次重算。'),
+          (m.laptop||m.phone)&&h('details',[h('summary','自动记忆地址 · 可手动指定'),
+            ...['laptop','phone'].filter(n=>m[n]).map(n=>div('fields',[
+            field(n+'_lan',peerName(n)+' · 局域网 IPv4'),field(n+'_wan',peerName(n)+' · Tailscale IPv4')]))]),
+          note('优先使用局域网或 USB，断线时自动尝试 Tailscale 并整次重算。首次跨网前可在本地检测连接以记住私网地址。'),
           label('SmolLM2 135M · 最多生成 16 个 token',h('textarea',{rows:2,maxlength:400,
             disabled:state.busy,value:m.prompt,onInput:e=>{m.prompt=e.target.value;}})),
           div('runtime-actions',[btn('检测连接',dispatch('probe'),locked),

@@ -27,6 +27,15 @@ namespace LocalAICluster {
             throw new Exception("Untrusted peer accepted");
         }
         static void Verify(string root) {
+            var src=IPAddress.Parse("100.64.0.1");
+            var dst=IPAddress.Parse("100.64.0.2");
+            var member=new Routes.Member{Online=true,TailscaleIPs=new[]{dst.ToString()}};
+            var status=new Routes.Status{BackendState="Running",TailscaleIPs=new[]{src.ToString()},
+                Peer=new System.Collections.Generic.Dictionary<string,Routes.Member>{{"fixture",member}}};
+            if(!Routes.MemberOnline(status,src,dst)) throw new Exception("Tailnet route rejected");
+            member.Online=false;
+            if(Routes.MemberOnline(status,src,dst)) throw new Exception("Offline peer");
+            if(Routes.MemberOnline(status,src,IPAddress.Loopback)) throw new Exception("Bad peer");
             var plan=new Capacity();
             plan.Plan(32,1,65536,48000,52000);
             if(plan.Threads!=31 || plan.Limit!=43904) throw new Exception("Large machine");
@@ -65,6 +74,9 @@ namespace LocalAICluster {
                     using(var d=new Link(desktop,false,IPAddress.Loopback,host,service,accept,Log,true)) {
                         d.Check();
                         if(node.Peer!=desktop.Fingerprint || desktop.Peer!=node.Fingerprint) throw new Exception("bad peer");
+                        desktop.SaveRoutes(new IPAddress(new byte[]{10,1,2,3}),dst);
+                        if(!dst.Equals(desktop.LastRoute(true)) || !Link.Private(desktop.LastRoute(false)))
+                            throw new Exception("Route hints");
                         Worker.Probe(host);
                         Worker.Probe(host);
                         if (d.Bytes==0 || n.Bytes==0) throw new Exception("no traffic");
@@ -108,15 +120,17 @@ namespace LocalAICluster {
                 if(!state.Text.Contains("自检通过")) throw new Exception("GUI self-test failed");
                 buttons.Single(b=>b.Text.Contains("提供算力")).PerformClick();
                 if(!buttons.Any(b=>b.Text=="启动节点" && b.Enabled)) throw new Exception("Switch failed");
-                var tick=form.Controls.OfType<Panel>().SelectMany(p=>p.Controls.OfType<CheckBox>()).Single();
+                if(form.Controls.OfType<CheckBox>().Any() || form.Controls.OfType<Panel>().Any(p=>p.Controls.OfType<CheckBox>().Any()))
+                    throw new Exception("Unexpected checkboxes");
+                var tick=form.Controls.OfType<Panel>().SelectMany(p=>p.Controls.OfType<Button>()).Single();
                 var limits=form.Controls.OfType<NumericUpDown>().ToArray();
-                if(!tick.Checked || limits.Any(v=>v.Enabled)) throw new Exception("Initial auto");
-                tick.Checked=false;
+                if(tick.Text!="手动调整" || limits.Any(v=>v.Enabled)) throw new Exception("Initial auto");
+                tick.PerformClick();
                 if(!limits.All(v=>v.Enabled)) throw new Exception("Manual editing");
                 foreach(var n in limits) n.Value=n.Minimum;
                 for(int i=0;i<24;i++) {Thread.Sleep(50);Application.DoEvents();}
                 if(limits.Any(n=>n.Value!=n.Minimum)) throw new Exception("Manual changed");
-                tick.Checked=true;
+                tick.PerformClick();
                 using(var bitmap=new Bitmap(form.Width,form.Height)) {
                     form.DrawToBitmap(bitmap,new Rectangle(Point.Empty,form.Size));
                     bitmap.Save(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"budget.png"));

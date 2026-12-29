@@ -1,5 +1,14 @@
 # Verification
 
+### Paired defaults and local-first failover
+
+- Windows 0.5 EXE, Forms, local TLS, membership filtering and route persistence passed. Android v6 signed APK, AAR, UTS and Vue builds passed. The updated physical app retained the trusted desktop and continued beyond 90 seconds. It reported 2 threads and a 4608 MiB budget at startup.
+- Android UI automation failed to obtain an idle hierarchy while the timer was active. The host now checks the displayed code against the live certificate over USB TLS. Reconfirmation of the existing pair passed without changing the pin.
+- The host learned phone Wi-Fi over USB and reused the laptop pairing. Without typing addresses, a local probe, an independent phone Wi-Fi job and two three-device 8-token jobs passed. The phone used Wi-Fi for the LAN-only request and USB when both paths were available. Each CPU executed eight generation graphs per joint request. A separate USB TLS interruption recovered over Wi-Fi on retry. The cable remained attached.
+- A Windows worker and GPU on loopback with simulated interfaces and Tailscale membership ran three correct joint jobs. The first used the local path. After an injected TLS interruption the second used the simulated private relay on retry. The third returned to local. Real tailnet and separate-uplink validation remain pending.
+- A later three-device job with ADB offline and USB allowed chose both LAN links without manual input. Both CPUs executed eight generation graphs. A regression test verifies that a single known stream failure leaves the other peer on LAN.
+- Local run with the approved CUDA sample enabled passed 95 of 97 checks with two legacy exclusive-port cases skipped. Both dashboard fixtures passed.
+
 ### Multi-link preview acceptance
 
 Use the project Python environment. Run `python -m unittest discover -s tests -v`, both dashboard scripts under Node, and the Windows checks and Android build described in the platform guides. The local run enabled the authorized CUDA sample. Of 92 Python checks, 90 passed and 2 were skipped. Both Vue scripts passed. The Windows self-test returned 0 and the APK signature verified. The optional legacy SSH worker and USB staging tests need exclusive ports already held by the paired client and standby worker. They were skipped to preserve those sessions. The old SSH listener was waiting 13.5 s for an unnecessary FQDN lookup on a machine with VPN networking. Disabling that lookup for the already-disabled GSS mechanism fixed both five-second readiness failures.
@@ -32,7 +41,7 @@ python -m benchmark.network independent --routes laptop-wan --allow-wan --approv
 python -m benchmark.network joint --routes phone-wan --allow-wan --allow-wan-joint --approve-smol
 ```
 
-For physical WAN evidence put the devices on different external networks. First check independent generation on each. Verify path snapshots, repeat on a direct path, and require the joint gate to reject relay or slow paths. For a switching test interrupt only the authorized job's link and verify the second attempt's route, prompt outcome and graph counts. Record delayed or incomplete results separately.
+For physical WAN evidence put the devices on different external networks. First check independent generation on each. Verify path snapshots, repeat on a direct path, and record relay latency and data transfer separately. Both direct and relay paths are now supported. For a switching test interrupt only the authorized job's link and verify the second attempt's route, prompt outcome and graph counts. Record delayed or incomplete results separately.
 
 ### Physical desktop, Windows laptop and Android phone
 
