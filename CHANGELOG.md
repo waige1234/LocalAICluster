@@ -8,3 +8,4 @@
 - Stage 3 · Trusted network paths · [Network tools](docs/NETWORK.md) add paired SSH forwarding, a private Windows CPU worker invitation and bounded TCP measurement. WAN RPC is disabled.
 - Stage 4 · Android builds · [Build the Android test APK and uni-app bundle](docs/ANDROID_CLIENT.md). A custom base still needs testing.
 - Stage 5 · Placement · [Placement](docs/NETWORK.md) uses measured link and device inputs. Power mode requires measured watts.
+- Stage 6 · Engine adapters and controlled repair · [Queued engine jobs](docs/ENGINES.md) and a [controlled repair demo](docs/CONTROLLED.md) are available. Ollama and Strata have fixture coverage only.

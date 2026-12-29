@@ -15,3 +15,5 @@ Start with Python 3.12 and run `python -m unittest discover -s tests -v`. Use th
 [Build the Android test APK and uni-app bundle](docs/ANDROID_CLIENT.md). A custom base still needs testing.
 
 [Placement](docs/NETWORK.md) uses measured link and device inputs. Power mode requires measured watts.
+
+[Queued engine jobs](docs/ENGINES.md) and a [controlled repair demo](docs/CONTROLLED.md) are available. Ollama and Strata have fixture coverage only.

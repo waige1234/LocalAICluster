@@ -17,3 +17,5 @@ The transport layer pairs one UUID with multiple expiring links. Forwarding requ
 An ARM64 Kotlin service runs the JNI worker in a dedicated foreground process with a visible notification, resource checks and deadline. The UTS bridge and native test wrapper share the same AAR implementation.
 
 The planner evaluates memory and engine feasibility first, then scores measured links. Plans are advisory and confer no execution capability.
+
+Explicit allowlists and credential-bearing local clients sit behind a single SQLite queue owner. The optional demo tool dispatches only a validated operation enum into a fresh owned project.

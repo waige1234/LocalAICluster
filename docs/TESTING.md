@@ -44,3 +44,7 @@ Four client checks passed. HBuilderX 4.36 produced a Vue and UTS bundle with the
 ### Stage 5 · Placement
 
 Nine scheduler tests cover capacity, shared memory, compatibility, slow links, explicit placement, power and failure cases. These use fixtures. See USB comparisons for actual separate measurements.
+
+### Stage 6 · Engine adapters and controlled repair
+
+Nine HTTP and SQLite tests and five controlled tool tests passed. Two real CPU demo runs repaired a tiny temporary Python project with a schema-constrained operation, compiled it and verified four test cases. Native tool calls did not complete within the sample budget. Live Ollama and Strata were intentionally skipped.

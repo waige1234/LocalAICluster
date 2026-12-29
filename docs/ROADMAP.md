@@ -22,3 +22,5 @@ Stage 3 · Trusted network paths · Loopback tests cover both encrypted Windows 
 Stage 4 · Android builds · AAR, signed local test APK and HBuilderX bundle built. On-device APK acceptance, custom base, Wi-Fi, WAN and release signing remain open.
 
 Stage 5 · Placement · Advisory planner passed regression tests. Automatic dispatch from calibrated multi-host observations, real power measurements and interruption recovery remain open.
+
+Stage 6 · Engine adapters and controlled repair · Engine queue, cancellation and controlled sample repair verified. Native function calling on the sample failed. Other real backends require independent authorization.
