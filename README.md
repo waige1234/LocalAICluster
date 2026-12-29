@@ -6,6 +6,10 @@ Run a small GGUF locally or put part of the same model on a trusted Android CPU.
 
 **Measured example.** With SmolLM2 135M Q4_K_M, the desktop GPU decoded about 738 tokens/s alone. The default USB split assigned 18 layers to the GPU and 13 to a phone, yielding about 34 tokens/s. Use local inference for this workload. The experiment proves placement and computation across devices. Larger models need new measurements.
 
+## Windows laptop worker
+
+Use the same `LocalAICluster-Node.exe` on both PCs. Choose **提供算力** to start the laptop CPU worker and **连接节点** on the desktop to connect by private IPv4. Compare the peer codes on both screens. Pairing survives restart. Closing the app stops the endpoint. No Python or SSH is needed on the laptop. See [build and usage guide in Chinese](docs/WINDOWS_NODE.md) and [network details](docs/NETWORK.md). Local encrypted CPU allocation checks passed. Physical two-PC inference is pending.
+
 ## Quick start
 
 Use a trusted Windows x64 machine with Python 3.12, Node 20 and npm 10. From the project root in PowerShell run the following.
@@ -23,7 +27,7 @@ Open [the local dashboard](http://127.0.0.1:8765/). Enter the temporary value fr
 
 - [Check the environment](docs/ENVIRONMENT.md) and [build the Windows runtime](docs/WINDOWS.md) from a pinned llama.cpp archive. Use `--sample` only if authorized to download or run the fixture as described by each command.
 - [Android USB](docs/ANDROID_USB.md) covers standalone and split testing. [Android client](docs/ANDROID_CLIENT.md) covers the native test APK, Kotlin/JNI AAR and HBuilderX Vue/UTS bundle.
-- [Network and placement](docs/NETWORK.md) covers temporary Windows CPU worker invitations and advisory scheduling. [Discovery](docs/DISCOVERY.md) is opt-in. No raw RPC on LAN or WAN.
+- [Network and placement](docs/NETWORK.md) covers Windows connections and advisory scheduling. [Discovery](docs/DISCOVERY.md) is opt-in. No raw RPC on LAN or WAN.
 - [Engine adapters](docs/ENGINES.md) include independent Ollama and Strata protocol tests. Neither was used for the measurements. [Controlled tool demo](docs/CONTROLLED.md) limits changes to a temporary exercise.
 
 Read [security limits](SECURITY.md) and [architecture](docs/ARCHITECTURE.md). See [testing](docs/TESTING.md) for separate physical, loopback and fixture results. The public tree contains no model weights, runtime binaries, private setup or hardware logs.

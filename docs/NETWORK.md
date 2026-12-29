@@ -1,5 +1,11 @@
 # Trusted transports and advisory placement
 
+## Windows node app
+
+Use [the single executable](WINDOWS_NODE.md) as the primary Windows path. Start the laptop CPU worker, then connect from the desktop by entering its private IPv4 address. Only the chosen laptop interface listens on TCP 50168. TLS 1.2 requires mutual authentication. On first use, manually compare all 16 displayed hexadecimal digits for each direction. Both accounts store the full SHA-256 peer pin under Windows DPAPI. A new identity requires explicit unpairing. A single peer is supported. Stop both ends before revoking the pair.
+
+The desktop accepts local RPC on 127.0.0.1 port 50062 for the existing laptop benchmark. The laptop worker uses a separate loopback port. The encrypted protocol only supports a readiness check and a fixed connection to that worker. There is no generic forwarding, command execution, discovery or WAN mode. Loopback clients are trusted. Closing the program ends that side. Stopping the desktop alone leaves the laptop waiting. The following Python registry and SSH adapters are separate developer options.
+
 ## Device identity and authorization
 
 Generate one UUID on first enrollment and persist it privately on that device. Keep the same identity on USB and Wi-Fi. A locally authenticated operator calls `Registry(private_path).pair(node_id)` once. Transfer the returned high-entropy credential privately. Only its digest is stored in the SQLite registry. A duplicate enrollment fails. Never pass the credential to a model, a command line or a log.
@@ -19,7 +25,7 @@ Verify the SSH host key out of band in advance and provision a forwarding-only a
 
 Keep raw RPC inaccessible to other machines and untrusted local processes. The [upstream RPC warning](https://github.com/ggml-org/llama.cpp/blob/7b923e60af99239b876f33c192b736623ab573cf/tools/rpc/README.md) applies inside a tunnel as well. Treat each endpoint and each local user as trusted. No firewall changes or inbound router mappings are required by these modules.
 
-## One-time reverse connection for a Windows CPU worker
+## Legacy developer test with a one-time reverse connection
 
 This optional path uses AsyncSSH 2.25.0 on the desktop, Windows OpenSSH and Windows PowerShell 5.1 on the laptop. Build the pinned CPU worker under the private directory first. Require a private NTFS extraction directory, x64 with SSE4.2 and the Microsoft VC++ and OpenMP runtime libraries. Do not upload or publish the generated archive.
 

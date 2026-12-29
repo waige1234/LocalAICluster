@@ -1,5 +1,11 @@
 # Verification
 
+### Windows node executable
+
+Follow [the standalone build and checks](WINDOWS_NODE.md). The x64 EXE passed `--self-test` from a path containing spaces and Chinese characters. The private ZIP contained only the EXE, Chinese instructions and a SHA-256 checksum. A fresh extraction matched the build, passed self-test and left no worker or application listener. The embedded worker imports only KERNEL32, ADVAPI32 and WS2_32. A private path check caught compiler assertion strings. The isolated native build now strips those paths and performs a clean rebuild. A UI self-test also exposed a cross-thread update on completion. Dispatching updates through the form fixed the failure.
+
+Two isolated Windows identities on IPv4 loopback passed mutual TLS, protocol v12.0 negotiation, one CPU enumeration, allocation and release of a 64 KiB buffer, subsequent device enumeration, two sequential sessions and a repeat after identity reload. Tests rejected wildcard, loopback in production mode, non-private and IPv6 targets, rejected first pairing without saving a pin, denied a different client and verified revocation. Tests also checked closed ports, worker cleanup, role switches, invalid input and the self-test button. Normal Python regression passed 71 tests, with three opt-in tests skipped (USB, legacy SSH worker and CUDA sample). Both dashboard fixture suites passed. Separate physical PCs, firewall policy, long runs, low battery, memory pressure and inference with the new EXE are unverified.
+
 Run `python -m unittest discover -s tests -v` and `python scripts/check_public.py` after staging. Check `git diff --cached --check` and inspect the diff. The scanner is a guardrail and needs human review.
 
 Stage 0 local hardware checks on Windows x64 with Python 3.12.3, MSVC 14.38, CMake 3.31.6, Ninja 1.12.1 and CUDA Toolkit 12.1 compiled a test kernel and returned 42 as expected. ADB 36 reported an authorized ARM64 device. No model launched during inventory. Laptop SSH was unreachable. Full commands and paths remain in the private report. CI does not validate hardware.

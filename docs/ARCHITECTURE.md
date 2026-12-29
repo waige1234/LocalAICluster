@@ -2,6 +2,8 @@
 
 Target design. See STATUS for implemented scope.
 
+The [Windows x64 node](WINDOWS_NODE.md) is a standalone WinForms client with a bundled ggml CPU worker. Identity.cs handles user-bound key storage and peer validation, Link.cs owns encrypted network sessions, Worker.cs supervises a bounded native process, and Main.cs controls the user interface. The desktop presents the existing laptop benchmark endpoint on loopback. The Windows peer pin is independent of the Python registry. It grants no dashboard or task-queue permissions.
+
 - Python core owns stable node UUIDs, configuration, events and connection state. Hardware probes distinguish physical and shared memory. Windows and Android are initial targets.
 - Transport adapters own USB forwards and encrypted LAN or opt-in WAN tunnels. Pairing and revocation belong to the control plane. RPC data stays on loopback at both endpoints.
 - Only a compatible pinned llama.cpp runtime may split one GGUF. Ollama and Strata are independent inference providers. Model metadata and measured links inform the scheduler. Tasks use bounded inputs and durable SQLite state.

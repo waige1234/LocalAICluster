@@ -6,6 +6,10 @@ Windows 和 Android 本地推理实验项目 · [English](README.md) · [进度]
 
 **实测结果**　使用 SmolLM2 135M Q4_K_M，台式机单卡生成约 738 token/s。默认 USB 分层时，显卡承担 18 层，手机承担 13 层，生成约 34 token/s。这个小模型适合单卡。需要更大容量时，应对目标模型另行实测。
 
+## Windows 笔记本节点
+
+两台电脑共用一个 `LocalAICluster-Node.exe`。笔记本点 **提供算力 → 启动节点**，台式机点 **连接节点** 并输入笔记本显示的地址。首次连接在两边核对识别码。配对会保留，窗口关闭即停止。笔记本无需 Python 或 SSH。参见[中文使用和构建说明](docs/WINDOWS_NODE.md)。目前已验证本机加密回环和 CPU 缓冲区分配，真实双机推理待测。
+
 ## 启动管理界面
 
 使用已有 Python 3.12、Node 20 和 npm 10。在可信任的 Windows x64 本机启动 PowerShell，进入项目根目录后运行以下命令。
@@ -23,7 +27,7 @@ npm.cmd --prefix apps/dashboard ci --prefer-offline --ignore-scripts --no-audit 
 
 - 先查[环境模板](docs/ENVIRONMENT.md)与[Windows 构建说明](docs/WINDOWS.md)。只在已授权时下载或运行示例模型。
 - [USB 原型](docs/ANDROID_USB.md)可测试手机独立推理和共同分层。[Android 客户端](docs/ANDROID_CLIENT.md)介绍原生测试 APK、AAR 和 HBuilderX 的 Vue 3、UTS 构建。
-- [网络与调度](docs/NETWORK.md)介绍临时 Windows 节点包和调度建议。[局域网发现](docs/DISCOVERY.md)按需开启。禁止将原始 RPC 暴露到局域网或公网。
+- [网络与调度](docs/NETWORK.md)介绍连接方式和调度建议。[局域网发现](docs/DISCOVERY.md)按需开启。禁止将原始 RPC 暴露到局域网或公网。
 - [引擎适配](docs/ENGINES.md)中的 Ollama 和 Strata 目前只做了协议测试。[受控代码修改](docs/CONTROLLED.md)只允许在临时工程内执行规定操作。
 
 请阅读[安全边界](SECURITY.md)与[架构](docs/ARCHITECTURE.md)。硬件实测、回环和软件测试分别记录在[测试文档](docs/TESTING.md)。公共仓库不包含权重、私有配置、设备日志或二进制运行库。

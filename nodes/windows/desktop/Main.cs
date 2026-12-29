@@ -1,0 +1,262 @@
+using System;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
+using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+[assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
+[assembly: AssemblyTitle("LocalAICluster Windows 节点")]
+[assembly: AssemblyProduct("LocalAICluster")]
+[assembly: AssemblyVersion("0.1.0.0")]
+
+namespace LocalAICluster {
+    static class Program {
+        [STAThread]
+        static int Main(string[] args) {
+            bool check=args.Length==1 && args[0]=="--self-test";
+            try {
+                string root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "LocalAICluster","Node");
+                if(check) { using(var cpu=new Worker(root,2,1024)) Worker.Probe(cpu.Port); return 0; }
+                Application.EnableVisualStyles();
+                Application.SetCompatibleTextRenderingDefault(false);
+                Directory.CreateDirectory(root);
+                using(var guard=new FileStream(Path.Combine(root,"active.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None))
+                using(var identity=new Identity(root))
+                using(var window=new Window(root,identity)) Application.Run(window);
+                return 0;
+            } catch(Exception ex) {
+                if(!check) MessageBox.Show("无法打开节点。请确认没有重复启动，当前账户可读写本地配置。\n"+ex.GetType().Name,
+                    "LocalAICluster",MessageBoxButtons.OK,MessageBoxIcon.Error);
+                return 1;
+            }
+        }
+    }
+
+    sealed class Window : Form {
+        readonly Identity identity;
+        readonly string root;
+        readonly Color navy=Color.FromArgb(20,42,71), blue=Color.FromArgb(24,90,206),
+            muted=Color.FromArgb(80,99,125), light=Color.FromArgb(235,241,250);
+        readonly Button node,host,start,reset,test;
+        readonly Label caption,guide,peer,state,stats;
+        readonly ComboBox interfaces;
+        readonly TextBox address;
+        readonly NumericUpDown threads,cap;
+        readonly System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer();
+        bool provide, busy;
+        volatile bool stopping;
+        int generation;
+        Link link;
+        Worker worker;
+
+        T Place<T>(T item,Control parent,int x,int y,int w,int h) where T:Control {
+            item.SetBounds(x,y,w,h);
+            parent.Controls.Add(item);
+            return item;
+        }
+        Label Line(Control parent,string text,int x,int y,int w,int h,Color color,float size=10,bool bold=false) {
+            return Place(new Label{Text=text, ForeColor=color, TextAlign=ContentAlignment.MiddleLeft,
+                Font=new Font("Microsoft YaHei UI",size,bold?FontStyle.Bold:FontStyle.Regular),AutoEllipsis=true},
+                parent,x,y,w,h);
+        }
+        Button ActionButton(string text,int x,int y,int w,EventHandler handler) {
+            var btn=Place(new Button{Text=text,FlatStyle=FlatStyle.Flat,BackColor=light,ForeColor=navy,
+                Cursor=Cursors.Hand,UseVisualStyleBackColor=false},this,x,y,w,40);
+            btn.FlatAppearance.BorderSize=0;
+            btn.Click+=handler;
+            return btn;
+        }
+        public Window(string folder,Identity id) {
+            root=folder;identity=id;
+            SuspendLayout();
+            Text="LocalAICluster  ·  Windows 节点";
+            Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+            Font=new Font("Microsoft YaHei UI",10);
+            BackColor=Color.White;
+            StartPosition=FormStartPosition.CenterScreen;
+            FormBorderStyle=FormBorderStyle.FixedSingle;
+            MaximizeBox=false;
+            AutoScaleDimensions=new SizeF(96,96);
+            AutoScaleMode=AutoScaleMode.Dpi;
+            ClientSize=new Size(604,546);
+            var top=Place(new Panel{BackColor=navy},this,0,0,604,87);
+            Line(top,"LocalAICluster",24,13,245,37,Color.White,17,true);
+            Line(top,"Windows 节点   /   CPU",26,47,255,26,Color.LightSteelBlue);
+            Line(top,"本机识别码",332,14,220,26,Color.LightSteelBlue);
+            Line(top,Identity.Label(id.Fingerprint),332,38,260,33,Color.White,13,true);
+            node=ActionButton("提供算力    ·    笔记本",26,109,272,(s,e)=>Mode(true));
+            host=ActionButton("连接节点    ·    台式机",306,109,272,(s,e)=>Mode(false));
+            guide=Line(this,"",24,154,560,35,muted);
+            caption=Line(this,"",24,196,114,33,navy,10,true);
+            interfaces=Place(new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList},this,146,199,430,32);
+            address=Place(new TextBox{MaxLength=15},this,146,199,430,32);
+            address.Text=id.LastMode=="host"?id.LastAddress:"";
+            interfaces.DropDown+=(s,e)=>RefreshAddresses();
+            Line(this,"CPU 线程",24,244,110,30,navy,10,true);
+            threads=Place(new NumericUpDown{Minimum=1,Maximum=8,Value=id.Threads},this,146,246,82,30);
+            Line(this,"内存上限  (MiB)",270,244,157,30,navy,10,true);
+            cap=Place(new NumericUpDown{Minimum=512,Maximum=16384,Increment=512,Value=2048},this,450,246,126,30);
+            var card=Place(new Panel{BackColor=Color.FromArgb(244,248,253)},this,26,295,552,118);
+            state=Line(card,"",14,9,525,33,blue,11,true);
+            peer=Line(card,"",14,44,525,29,navy);
+            stats=Line(card,"",14,74,525,29,muted,9);
+            start=ActionButton("",26,436,244,StartOrStop);
+            start.BackColor=blue;start.ForeColor=Color.White;
+            test=ActionButton("本机自检",282,436,142,SelfTest);
+            reset=ActionButton("解除配对",436,436,142,(s,e)=>{
+                if(MessageBox.Show(this,"仅删除本机记录。下次更换电脑时，也请在另一端解除配对。",
+                    "解除配对？",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes) {
+                    try {identity.Forget(); Mode(provide);}
+                    catch(IOException) {state.Text="未能删除配对记录，请检查账户权限";}
+                }
+            });
+            Line(this,"仅用于可信局域网。关闭窗口会停止节点，保留配对。",24,493,463,32,muted,9);
+            var licenses=Place(new LinkLabel{Text="软件许可",LinkColor=blue,TextAlign=ContentAlignment.MiddleRight},this,475,493,103,32);
+            licenses.LinkClicked+=(s,e)=>Notices();
+            Mode(id.LastMode!="host");
+            timer.Interval=750;
+            timer.Tick+=(s,e)=>RefreshState();
+            timer.Start();
+            ResumeLayout(true);
+        }
+        void Notices() {
+            using(var text=new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("Notices")))
+            using(var box=new Form{Text="LocalAICluster  ·  软件许可",Size=new Size(620,480),StartPosition=FormStartPosition.CenterParent}) {
+                box.Controls.Add(new RichTextBox{ReadOnly=true,Text=text.ReadToEnd(),Dock=DockStyle.Fill,BackColor=Color.White});
+                box.ShowDialog(this);
+            }
+        }
+        void RefreshAddresses() {
+            string selected=interfaces.Text.Length>0 ? interfaces.Text :
+                (identity.LastMode=="node"?identity.LastAddress:"");
+            interfaces.Items.Clear();
+            try {
+                foreach(var ip in NetworkInterface.GetAllNetworkInterfaces()
+                    .Where(n=>n.OperationalStatus==OperationalStatus.Up)
+                    .Select(n=>n.GetIPProperties()).OrderByDescending(n=>n.GatewayAddresses.Count>0)
+                    .SelectMany(n=>n.UnicastAddresses).Select(u=>u.Address).Where(Link.Private).Distinct())
+                    interfaces.Items.Add(ip.ToString());
+            } catch(NetworkInformationException) {}
+            if(interfaces.Items.Count>0) interfaces.SelectedIndex=Math.Max(0,interfaces.Items.IndexOf(selected));
+        }
+        void Mode(bool serve) {
+            provide=serve;
+            node.BackColor=serve?navy:light; host.BackColor=serve?light:navy;
+            node.ForeColor=serve?Color.White:navy; host.ForeColor=serve?navy:Color.White;
+            guide.Text=serve?"选择与台式机同一网络的地址，启动后把这个地址填到台式机。":
+                "请输入笔记本上显示的 IPv4 地址。线程和内存由笔记本设置。";
+            caption.Text=serve?"本机 IPv4":"笔记本 IPv4";
+            interfaces.Visible=serve; address.Visible=!serve;
+            if(serve) RefreshAddresses();
+            state.Text=serve && interfaces.Items.Count==0?"请连接局域网，再展开地址列表刷新":"尚未启动";
+            ControlsState();
+        }
+        void ControlsState() {
+            bool idle=!busy && link==null;
+            node.Enabled=host.Enabled=interfaces.Enabled=address.Enabled=test.Enabled=idle;
+            threads.Enabled=cap.Enabled=idle && provide;
+            reset.Enabled=idle && identity.Peer.Length>0;
+            start.Enabled=!busy;
+            start.Text=link!=null?(provide?"停止节点":"断开连接"):(provide?"启动节点":"连接并验证");
+            RefreshState();
+        }
+        void RefreshState() {
+            if(worker!=null && !worker.Alive) {End("CPU 进程已退出，请检查内存上限后重试");return;}
+            peer.Text="已配对设备      "+Identity.Label(identity.Peer);
+            if(link==null) stats.Text="首次连接时，请在两台电脑上分别核对对方的识别码。";
+            else {
+                string usage=provide?("CPU 进程占用 "+worker.Memory+" MiB"):"本机接口  127.0.0.1:50062";
+                stats.Text=usage+"       已传输 "+(Interlocked.Read(ref link.Bytes)/1024.0).ToString("0.0")+" KiB";
+                var power=SystemInformation.PowerStatus;
+                if(provide && power.PowerLineStatus==PowerLineStatus.Offline && power.BatteryLifePercent>=0
+                    && power.BatteryLifePercent<=0.20f) End("电量不足，已停止节点。接通电源后可重新启动");
+            }
+        }
+        void SelfTest(object sender,EventArgs e) {
+            busy=true;ControlsState();state.Text="正在本机检查 CPU 节点…";
+            int count=(int)threads.Value, limit=(int)cap.Value;
+            int revision=++generation;
+            stopping=false;
+            Task.Run(()=>{
+                string message;
+                try {
+                    using(var cpu=new Worker(root,count,limit)) Worker.Probe(cpu.Port);
+                    message="自检通过，CPU 节点可启动，已正常停止";
+                } catch(Exception ex) {message=Failure(ex);}
+                Post(revision,()=>{state.Text=message;busy=false;ControlsState();});
+            });
+        }
+        static string Failure(Exception ex) {
+            if(ex is InvalidOperationException) return ex.Message;
+            if(ex is SocketException && ((SocketException)ex).SocketErrorCode==SocketError.AddressAlreadyInUse)
+                return "端口被占用，请检查是否已有节点运行";
+            if(ex is System.Security.Authentication.AuthenticationException)
+                return "身份核对失败，请检查对端识别码与系统时间";
+            return "启动或连接失败，请检查权限、地址和对端状态";
+        }
+        void Post(int revision,Action action) {
+            if(stopping || revision!=generation || !IsHandleCreated) return;
+            try {BeginInvoke(new Action(()=>{if(!stopping && revision==generation) action();}));}
+            catch(InvalidOperationException) {}
+        }
+        bool Confirm(int revision,string code) {
+            var reply=new TaskCompletionSource<bool>();
+            Post(revision,()=>{
+                string message="对方识别码    "+code+"\n本机识别码    "+Identity.Label(identity.Fingerprint)+
+                    "\n\n请与另一台电脑窗口顶部的本机识别码核对。\n仅在本人发起连接、对方识别码一致时选择“是”。\n两台电脑都需要确认。";
+                reply.TrySetResult(MessageBox.Show(this,message,"首次配对   ·   信任这台电脑？",
+                    MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes);
+            });
+            for(int i=0;i<850 && !stopping && generation==revision;i++) if(reply.Task.Wait(100)) return reply.Task.Result;
+            return false;
+        }
+        void StartOrStop(object sender,EventArgs e) {
+            if(link!=null) {End("已停止");return;}
+            IPAddress ip;
+            string value=(provide?interfaces.Text:address.Text).Trim();
+            if(!IPAddress.TryParse(value,out ip) || !Link.Private(ip) || value!=ip.ToString()) {
+                state.Text="请选择或输入有效的局域网 IPv4 地址";return;
+            }
+            int revision=++generation;
+            stopping=false;
+            try {
+                int count=(int)threads.Value;
+                if(provide) worker=new Worker(root,count,(int)cap.Value);
+                identity.Settings(provide,ip,count);
+                var current=link=new Link(identity,provide,ip,provide?worker.Port:Link.HostPort,Link.Service,
+                    code=>Confirm(revision,code),text=>Post(revision,()=>state.Text=text));
+                state.Text=provide?"节点已启动，等待台式机连接":"正在连接，请留意两端的配对提示…";
+                ControlsState();
+                if(!provide) {
+                    Task.Run(()=>{
+                        try {
+                            current.Check();Worker.Probe(Link.HostPort);
+                            Post(revision,()=>state.Text="连接验证通过，CPU 节点可用");
+                        } catch(Exception ex) {
+                            string message=Failure(ex);
+                            Post(revision,()=>End(message));
+                        }
+                    });
+                }
+            } catch(Exception ex) {if(revision==generation) End(Failure(ex));}
+        }
+        void End(string message) {
+            stopping=true; ++generation;
+            if(link!=null) {link.Dispose();link=null;}
+            if(worker!=null) {worker.Dispose();worker=null;}
+            ControlsState();state.Text=message;
+        }
+        protected override void OnFormClosing(FormClosingEventArgs e) {
+            if(busy && e.CloseReason==CloseReason.UserClosing) {e.Cancel=true;return;}
+            timer.Stop();End("已停止");timer.Dispose();
+            base.OnFormClosing(e);
+        }
+    }
+}

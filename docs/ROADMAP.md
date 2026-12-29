@@ -11,6 +11,8 @@
 |6 Engines|Explicit backend authorization|Verified independent adapters, queued tasks, cancellation, model lifecycle and tool round trips|
 |7 Management and release|Validated engines|Vue dashboard, API, MCP, controlled code test, CI, signed and reviewed artifacts|
 
+The Windows path for stages 1 and 3 uses a reusable [CPU node executable](WINDOWS_NODE.md). Next, validate both roles on physical PCs, compare local, remote and joint operation, then test interruption, restart and revocation. Keep a signed public build gated on distribution review.
+
 A blocked hardware gate remains open while independent subfeatures are tested. See [status](STATUS.md).
 
 See [current handoff](STATUS.md) for verified exit criteria and specific open gates. The latest [test evidence](TESTING.md) supersedes earlier intermediate observations.
