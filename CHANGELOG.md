@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Physical Windows pair · Verified laptop CPU offload, five GPU and CPU splits, and desktop reconnection. Added bounded CUDA weighting, separate KV and compute buffer reporting and dashboard history for custom ratios. [See timings](docs/TESTING.md).
+
 - Windows node preview · [One x64 EXE](docs/WINDOWS_NODE.md) provides a laptop CPU worker and desktop connection mode. Includes persistent peer verification, resource limits, local self-test and encrypted loopback acceptance checks.
 
 - Stage 0 · Verified the desktop build chain and authorized USB shell. Added a private inventory procedure, public template and publication checks.
@@ -14,4 +16,4 @@
 - Stages 3–4 · On-device foreground acceptance · User-started Android foreground service verified with CUDA. [Scoped mDNS](docs/DISCOVERY.md) has loopback coverage.
 - Stage 7 · Local API, 17 stdio tools, Vue control preview and software CI.
 - Preview · Operator controls and physical link · [Windows local preview](docs/PREVIEW.md), [USB link measurement](docs/USB_LINK.md), enrollment and revocation are available. The dashboard requires explicit --allow-sample or --usb-test flags for operator actions.
-- Verified all 74 local checks in one run, real dashboard USB operation and a fresh preview extraction. Physical laptop acceptance remains open.
+- Verified all 74 local checks in one run, real dashboard USB operation and a fresh preview extraction. This earlier run did not include a physical laptop.

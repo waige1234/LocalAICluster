@@ -9,13 +9,20 @@ def summaries(directory):
     rows = []
     for host in ("cuda", "cpu"):
         for link in ("local", "usb", "laptop"):
-            for mode in (("local",) if link == "local" else ("remote", "default", "joint")):
-                file = directory / f"{host}-{link}-{mode}.json"
+            profiles = [("local", None)] if link == "local" else [
+                ("remote", None), ("default", None), ("joint", None)]
+            if host == "cuda" and link == "laptop":
+                profiles.extend(("joint", n) for n in range(1, 31))
+            for mode, parts in profiles:
+                suffix = "" if parts is None else f"-{parts}to1"
+                file = directory / f"{host}-{link}-{mode}{suffix}.json"
                 try:
                     if not file.is_file() or file.stat().st_size > 65536:
                         continue
                     raw = json.loads(file.read_bytes())
                     if raw["model_sha256"] != MODEL_HASH or raw["mode"] != mode or raw["peer"] != link:
+                        continue
+                    if parts is not None and raw.get("requested_split") != [parts, 1]:
                         continue
                     trials = raw["trials"]
                     if len(trials) != 3 or not all(t["correct"] is True and t["tokens"] == 16 for t in trials):
@@ -29,6 +36,10 @@ def summaries(directory):
                         continue
                     if link != "local" and (not remote or not raw["remote_graphs"]):
                         continue
+                    if mode == "joint" and not local:
+                        continue
+                    if parts is not None:
+                        data["gpu_parts"] = parts
                     rows.append(dict(host=host, link=link, mode=mode, local=local, remote=remote,
                                      measured=file.stat().st_mtime, **data))
                 except (OSError, TypeError, ValueError, AttributeError, KeyError, RecursionError, OverflowError):

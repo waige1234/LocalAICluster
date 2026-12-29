@@ -11,12 +11,12 @@
 |6 Engines|Explicit backend authorization|Verified independent adapters, queued tasks, cancellation, model lifecycle and tool round trips|
 |7 Management and release|Validated engines|Vue dashboard, API, MCP, controlled code test, CI, signed and reviewed artifacts|
 
-The Windows path for stages 1 and 3 uses a reusable [CPU node executable](WINDOWS_NODE.md). Next, validate both roles on physical PCs, compare local, remote and joint operation, then test interruption, restart and revocation. Keep a signed public build gated on distribution review.
+The Windows path for stages 1 and 3 uses a reusable [CPU node executable](WINDOWS_NODE.md). Physical local, remote and joint tests and clean desktop reconnection passed. Next test interruption under load and explicit revocation with both operators present. Keep a signed public build gated on distribution review.
 
 A blocked hardware gate remains open while independent subfeatures are tested. See [status](STATUS.md).
 
 See [current handoff](STATUS.md) for verified exit criteria and specific open gates. The latest [test evidence](TESTING.md) supersedes earlier intermediate observations.
 
-Preview · Operator controls and physical link · Web permissions, USB registration, measured TCP and verified revocation are implemented. Complete physical laptop, Wi-Fi, long-run and security acceptance before a release. The source and local development bundle remain previews.
+Preview · Operator controls and physical link · Web permissions, USB registration, measured TCP and verified revocation are implemented. Complete Wi-Fi recovery, long-run and security acceptance before a release. The source and local development bundle remain previews.
 
-Next physical milestone is Windows peer authentication followed by matched laptop-only and joint runs. Use a new invitation with operator approval. The first invitation expired with no authenticated peer.
+Windows acceptance requires a local baseline, remote layer placement, default and equal joint splits, followed by bounded GPU-heavy ratios. Check three correct 16-token trials per setting plus actual assigned layers, remote graph events and connection recovery.

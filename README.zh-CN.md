@@ -8,7 +8,7 @@ Windows 和 Android 本地推理实验项目 · [English](README.md) · [进度]
 
 ## Windows 笔记本节点
 
-两台电脑共用一个 `LocalAICluster-Node.exe`。笔记本点 **提供算力 → 启动节点**，台式机点 **连接节点** 并输入笔记本显示的地址。首次连接在两边核对识别码。配对会保留，窗口关闭即停止。笔记本无需 Python 或 SSH。参见[中文使用和构建说明](docs/WINDOWS_NODE.md)。目前已验证本机加密回环和 CPU 缓冲区分配，真实双机推理待测。
+两台电脑共用一个 `LocalAICluster-Node.exe`。笔记本点 **提供算力 → 启动节点**，台式机点 **连接节点** 并输入笔记本显示的地址。首次连接在两边核对识别码。配对会保留，窗口关闭即停止。笔记本无需 Python 或 SSH。参见[中文使用和构建说明](docs/WINDOWS_NODE.md)。[真实双机测试](docs/TESTING.md)已通过。台式机 GPU 与笔记本 CPU 分担 16 和 15 层时，生成速度为 12.61 token/s。仅将输出层放在笔记本上时达到 35.93 token/s。本轮台式机单卡为 778.41 token/s，建议此小模型使用单卡。
 
 ## 启动管理界面
 

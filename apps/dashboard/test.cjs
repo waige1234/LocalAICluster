@@ -13,7 +13,9 @@ global.fetch = async (path, opts) => {
   const state = canceled ? 'canceled' : 'running';
   const data = {
     list_cluster_nodes:{nodes:[{node_id:'fixture',online:true,links:[{link:'USB',online:true}]}]},
-    get_cluster_resources:{ram_available:2**30,ram_total:2**31,vram_free:null,vram_total:null},
+    get_cluster_resources:{ram_available:2**30,ram_total:2**31,vram_free:null,vram_total:null,
+      benchmarks:[{host:'cuda',link:'laptop',mode:'joint',gpu_parts:7,local:28,remote:3,
+                   decode_tps:20,ttft_ms:70,seconds:0.8}]},
     list_inference_engines:{engines:[{engine:'fixture',mode:'independent'}]},
     list_models:{models:[{id:'unit'}]},
     submit_task:{task_id:'test',status:'queued'},
@@ -53,6 +55,7 @@ async function click(text) {
   assert.ok(query('button', '提交任务').props.disabled);
   query('input').props.onInput({target:{value:'fixture'}});
   await click('连接');
+  query('b','GPU + 笔记本 · 7∶1');
   query('textarea').props.onInput({target:{value:'test'}});
   await click('提交任务');
   await click('取消任务');

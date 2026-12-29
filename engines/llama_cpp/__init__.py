@@ -19,7 +19,11 @@ def free_port():
         return sock.getsockname()[1]
 
 
-def flags(mode, port, cpu=False):
+def flags(mode, port, cpu=False, gpu_parts=None):
+    if gpu_parts is not None and (
+        mode != "joint" or cpu or type(gpu_parts) is not int or not 1 <= gpu_parts <= 30
+    ):
+        raise ValueError("Expected 1..30 CUDA parts per RPC part in joint mode")
     if mode == "local" and port is None:
         return ["-ngl", "0" if cpu else "99"]
     if type(port) is not int or not 1024 <= port <= 65535:
@@ -34,7 +38,7 @@ def flags(mode, port, cpu=False):
             # Sample GGUF has 30 transformer layers. Keep half on local CPU.
             return rpc + ["-ngl", "15"]
         return rpc + ["-ngl", "99", "--device", "CUDA0,RPC0"] + (
-            ["--tensor-split", "1,1"] if mode == "joint" else [])
+            ["--tensor-split", f"{gpu_parts or 1},1"] if mode == "joint" else [])
     raise ValueError("Invalid mode")
 
 
@@ -61,8 +65,9 @@ def child(command, log):
 
 
 @contextmanager
-def server(mode, logfile, *, port=None, cpu=False, threads=4, verbosity=2, context=512):
-    options = flags(mode, port, cpu)
+def server(mode, logfile, *, port=None, cpu=False, threads=4, verbosity=2, context=512,
+           gpu_parts=None):
+    options = flags(mode, port, cpu, gpu_parts)
     binary = ROOT / ("cpu" if cpu else "windows") / "bin/llama-server.exe"
     api_port = free_port()
     auth = secrets.token_urlsafe(36)

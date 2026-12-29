@@ -57,9 +57,12 @@ def completion(port, key):
 
 def evidence(log):
     assignments = re.findall(r"layer\s+\d+ assigned to device (\w+)", log)
-    buffers = re.findall(r"(\S+) model buffer size\s*=\s*([\d.]+) MiB", log)
+    def allocated(kind):
+        matches = re.findall(rf"(\S+) {kind} buffer size\s*=\s*([\d.]+) MiB", log)
+        return {name.split("[")[0]: float(size) for name, size in matches}
+
     return dict(layers=dict(Counter(assignments)),
-                weights_mib={name.split("[")[0]: float(size) for name, size in buffers},
+                weights_mib=allocated("model"), kv_mib=allocated("KV"), compute_mib=allocated("compute"),
                 remote_graphs=len(re.findall(r"GRAPH_COMPUTE|GRAPH_RECOMPUTE", log)))
 
 
@@ -93,13 +96,23 @@ def gpu_sample():
         return None
 
 
-def run(peer, mode, cpu, quiet=False, usb_device=None):
+def run(peer, mode, cpu, quiet=False, usb_device=None, gpu_parts=None):
+    if gpu_parts is not None:
+        if peer != "laptop" or mode != "joint" or cpu:
+            raise ValueError("Custom GPU split requires laptop joint mode")
+        if type(gpu_parts) is not int or not 1 <= gpu_parts <= 30:
+            raise ValueError("Expected 1..30 GPU parts")
     name = f"{'cpu' if cpu else 'cuda'}-{peer}-{mode}"
+    if gpu_parts is not None:
+        name += f"-{gpu_parts}to1"
     log = REPORTS / (name + ".log")
     result = dict(mode=mode, peer=peer, cpu=cpu, model_sha256=MODEL_HASH,
                   gpu_system_mib_before=gpu_sample())
+    if mode == "joint" and not cpu:
+        result["requested_split"] = [gpu_parts or 1, 1]
     with worker(peer, usb_device) as (port, phone):
-        with server(mode, log, port=port, cpu=cpu, verbosity=5) as (api, key, load, pid):
+        with server(mode, log, port=port, cpu=cpu, verbosity=5,
+                    gpu_parts=gpu_parts) as (api, key, load, pid):
             result["startup_s"] = load
             result["trials"] = [completion(api, key) for _ in range(3)]
             result["host_rss_bytes"] = psutil.Process(pid).memory_info().rss
@@ -123,10 +136,14 @@ if __name__ == "__main__":
     parser.add_argument("peer", choices=["local", "loopback", "usb", "laptop"])
     parser.add_argument("--cpu", action="store_true")
     parser.add_argument("--mode", choices=["default", "remote", "joint"])
+    parser.add_argument("--gpu-parts", type=int, choices=range(1, 31), metavar="N",
+                        help="Laptop joint mode only. Request N CUDA parts per RPC part (1..30).")
     args = parser.parse_args()
+    if args.gpu_parts is not None and (args.peer != "laptop" or args.mode != "joint" or args.cpu):
+        parser.error("--gpu-parts requires laptop --mode joint with CUDA")
     with (ROOT / "smol.gguf").open("rb") as model:
         if hashlib.file_digest(model, "sha256").hexdigest() != MODEL_HASH:
             raise ValueError("Check the sample model digest")
     for scenario in (["local"] if args.peer == "local" else
                      [args.mode] if args.mode else ["remote", "default", "joint"]):
-        run(args.peer, scenario, args.cpu)
+        run(args.peer, scenario, args.cpu, gpu_parts=args.gpu_parts)

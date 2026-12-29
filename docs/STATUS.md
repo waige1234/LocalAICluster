@@ -5,7 +5,7 @@ Development preview. Read AGENTS.md and [roadmap](ROADMAP.md) first. Check git s
 |Stage|Verified|Open|
 |---|---|---|
 |0|Private inventory, existing SDKs, CUDA kernel, authorized USB and public Git sync|Recheck capacity on each machine|
-|1|Pinned x64 CPU and CUDA builds, local baseline, standalone Windows GUI worker and encrypted loopback buffer checks|Physical laptop remote-only and split performance|
+|1|Pinned x64 CPU and CUDA builds, local baseline, physical laptop CPU offload and five joint settings, desktop restart|Sustained runs and larger model capacity need separate tests|
 |2|ARM64 standalone CPU, USB integrity, collision protection, cleanup, CPU and GPU plus phone inference|Physical cable failure, Wi-Fi pairing and recovery, additional phones, accelerator evaluation|
 |3|Manual routes, UUID deduplication, revocation, LAN and opt-in WAN restrictions, scoped discovery UDP tests|Real discovery peers, WAN route and relay tests, loss and session recovery|
 |4|Kotlin/JNI AAR, Vue and UTS build, native test APK install, notification, joint run and automatic stop|Custom DCloud base, three links in app, signed heartbeat, sustained and thermal tests|
@@ -15,7 +15,7 @@ Development preview. Read AGENTS.md and [roadmap](ROADMAP.md) first. Check git s
 
 ## Next steps
 
-1. Use [LocalAICluster-Node.exe](WINDOWS_NODE.md) on both authorized PCs. Verify direction, peer codes, CPU self-test and connection before the authorized laptop benchmark. No temporary invitations.
+1. On the next authorized hardware session, use the [Windows EXE](WINDOWS_NODE.md) to check active interruption, task failure, clean reload and operator revocation. Only revoke a retained pair with permission.
 2. Re-test actual disconnect, pairing and recovery across USB and Wi-Fi. Keep raw RPC on loopback and WAN joint inference disabled.
 3. Expand the UI with operator-only management. Keep the native wrapper and custom-base tests separate. Verify remote CI and licenses before packaging. No release has been cut.
 
@@ -25,12 +25,16 @@ The original attached instructions and environment report are ignored under .pri
 
 ## Preview · Operator controls and physical link
 
-Web permissions, USB registration, measured TCP and verified revocation are implemented. Complete physical laptop, Wi-Fi, long-run and security acceptance before a release. The source and local development bundle remain previews.
+Web permissions, USB registration, measured TCP and verified revocation are implemented. Complete Wi-Fi recovery, long-run and security acceptance before a release. The source and local development bundle remain previews.
 
 ## Integrated checks · 2026-12-29
 
 Code at 7974a4d passed the full local 74-test run without skips, both Vue fixtures and remote software CI. The Windows CPU preview was extracted and checked. See [integrated verification](TESTING.md). Android foreground operation and independently registered USB shell sessions both passed on the physical phone. Test-only processes and invitations were cleaned up. No public binary release.
 
-## Latest checkpoint · Windows laptop app
+## Initial Windows laptop app build
 
-The expired SSH invitation is retired for normal use. The private unsigned build is `dist/LocalAICluster-Node.exe`. Its integrated CPU worker, pairing and restart, rejection, GUI self-test, and resource cleanup passed on one Windows host. No laptop connection or model run occurred in this check. The next physical test requires the user to copy and start the app on the second PC. Confirm both devices before pairing. Record actual link behavior, allocations, layer split and timing separately. Do not modify firewall rules automatically.
+The expired SSH invitation is retired for normal use. The private unsigned build is `dist/LocalAICluster-Node.exe`. Its integrated CPU worker, pairing and restart, rejection, GUI self-test, and resource cleanup passed on one Windows host. No laptop connection or model run occurred in this check. Physical acceptance requires an operator-started laptop node and verified peer codes. Record actual link behavior, allocations, layer split, output consistency and timing separately. Do not modify firewall rules automatically.
+
+## Latest checkpoint · Physical Windows pair
+
+[Stage 1 measurements](TESTING.md) passed. The operator verified both device codes. Local, all-layer CPU offload and five joint splits completed. Clean desktop restart and reloading the equal split passed. All 24 short outputs passed the fact check with some variation across splits. Prefer local CUDA on this sample. The desktop stopped and retained its pairing. The laptop must be stopped by its operator. No real-device revocation or interruption was attempted. The chart now reads the saved standard and custom laptop profiles.

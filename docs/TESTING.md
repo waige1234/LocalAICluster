@@ -1,10 +1,42 @@
 # Verification
 
+### Stage 1 · Physical Windows desktop GPU and laptop CPU
+
+The operator verified both identification codes during initial pairing with the Windows EXE from 32a9468. The desktop had an active connection to the paired laptop and a separate local loopback connection to the llama.cpp client during inference. The pinned build spoke RPC 12.0 over the application's mutually authenticated TLS link. The laptop offered one CPU backend. No SSH invitation, firewall change or second copy of the model on disk was needed.
+
+Use [the Windows node guide](WINDOWS_NODE.md) and a prepared desktop environment with the pinned CUDA build and verified SmolLM2 135M Instruct Q4_K_M sample. Equivalent commands for an authorized run are below.
+
+```powershell
+python -m benchmark.run local
+python -m benchmark.run laptop
+foreach ($n in 3,7,15) { python -m benchmark.run laptop --mode joint --gpu-parts $n }
+```
+
+Context 512, seed 42, greedy decoding, no prompt cache, no warmup. Each row has one fresh server start, followed by three matched requests generating 16 tokens each. Startup measures process launch to readiness and includes placement. File caches were not flushed. All other timing and throughput columns show medians. Counts include the output layer. Ratios are requested CUDA to RPC weights.
+
+|Setting|GPU / laptop layers|Startup s|First token ms|Prefill tok/s|Decode tok/s|Request s|GPU / laptop weights MiB|
+|---|---:|---:|---:|---:|---:|---:|---:|
+|Desktop CUDA|31 / 0|4.81|6.37|1281.07|778.41|0.031|98.93 / 0|
+|All layers on laptop|0 / 31|9.12|805.26|9.35|7.59|2.782|0 / 98.87|
+|Default joint|12 / 19|7.09|563.81|13.46|10.07|2.065|28.71 / 70.18|
+|1 to 1|16 / 15|5.89|385.20|16.70|12.61|1.641|37.86 / 61.04|
+|3 to 1|24 / 7|4.74|201.67|41.08|19.68|0.912|56.40 / 42.52|
+|7 to 1|28 / 3|4.81|78.05|75.04|26.46|0.665|65.80 / 33.13|
+|15 to 1|30 / 1|3.27|35.65|155.71|35.93|0.451|70.24 / 28.69|
+
+Each laptop run logged 49 remote graph operations, compared with zero locally. At 1 to 1 the GPU and laptop allocated 6.00 and 5.25 MiB of KV buffers and 29.05 and 18.91 MiB of compute buffers, respectively. The desktop process used about 524 MiB RSS. The GPU system-wide usage delta was 314 MiB and includes unrelated activity. Model buffers exclude CPU mappings. All-layer offload still uses the desktop for serving and orchestration. At 15 to 1 only the output layer was on the laptop. This was the fastest joint test, while local CUDA was about 22 times faster for decoding this small model. No general speed or capacity claim follows.
+
+After a clean desktop application restart the existing peer pin worked without re-enrollment. The 1 to 1 repeat again placed 16 and 15 layers, logged 49 remote graph operations and decoded at 12.66 tok/s. All 24 requests completed and included the expected city. Each setting produced stable output digests across repetitions. The 1 to 1 and 7 to 1 completions differed from local CUDA. The check only establishes the expected fact and length.
+
+Twenty device-count requests over an established encrypted session had median round trip 2.96 ms and nearest-rank p95 7.58 ms. A second batch after restart measured 2.82 and 3.98 ms. All 40 returned. ICMP yielded no usable samples. The desktop counted roughly 479 MiB of bidirectional application payload over both sessions, including loading and probes. These are application measurements. Link capacity, packet loss, laptop process RSS, sustained thermals, disruption during inference and revocation on real hardware remain unverified.
+
+The desktop test processes exited and the local listener closed. The laptop's stop control belongs to its operator. The default Python run passed 75 of 78 tests with three opt-in checks skipped (USB, old SSH worker and the separate live model SDK test). Both Vue fixtures passed. Seven primary Windows profiles were independently read through the dashboard history function.
+
 ### Windows node executable
 
 Follow [the standalone build and checks](WINDOWS_NODE.md). The x64 EXE passed `--self-test` from a path containing spaces and Chinese characters. The private ZIP contained only the EXE, Chinese instructions and a SHA-256 checksum. A fresh extraction matched the build, passed self-test and left no worker or application listener. The embedded worker imports only KERNEL32, ADVAPI32 and WS2_32. A private path check caught compiler assertion strings. The isolated native build now strips those paths and performs a clean rebuild. A UI self-test also exposed a cross-thread update on completion. Dispatching updates through the form fixed the failure.
 
-Two isolated Windows identities on IPv4 loopback passed mutual TLS, protocol v12.0 negotiation, one CPU enumeration, allocation and release of a 64 KiB buffer, subsequent device enumeration, two sequential sessions and a repeat after identity reload. Tests rejected wildcard, loopback in production mode, non-private and IPv6 targets, rejected first pairing without saving a pin, denied a different client and verified revocation. Tests also checked closed ports, worker cleanup, role switches, invalid input and the self-test button. Normal Python regression passed 71 tests, with three opt-in tests skipped (USB, legacy SSH worker and CUDA sample). Both dashboard fixture suites passed. Separate physical PCs, firewall policy, long runs, low battery, memory pressure and inference with the new EXE are unverified.
+Two isolated Windows identities on IPv4 loopback passed mutual TLS, protocol v12.0 negotiation, one CPU enumeration, allocation and release of a 64 KiB buffer, subsequent device enumeration, two sequential sessions and a repeat after identity reload. Tests rejected wildcard, loopback in production mode, non-private and IPv6 targets, rejected first pairing without saving a pin, denied a different client and verified revocation. Tests also checked closed ports, worker cleanup, role switches, invalid input and the self-test button. Normal Python regression passed 71 tests, with three opt-in tests skipped (USB, legacy SSH worker and CUDA sample). Both dashboard fixture suites passed. This earlier loopback check did not cover physical PCs. Firewall variations, long runs, low battery and memory pressure remain untested.
 
 Run `python -m unittest discover -s tests -v` and `python scripts/check_public.py` after staging. Check `git diff --cached --check` and inspect the diff. The scanner is a guardrail and needs human review.
 
@@ -84,6 +116,6 @@ node apps/dashboard/test-runtime.cjs
 
 The two dashboard fixture suites passed. On the actual host, an isolated Edge session enrolled the approved phone, exercised the USB action, observed 16 GPU and 15 phone layers with 49 graph events, and revoked the registration. The three decode rates were 32.3, 31.9 and 31.2 tokens/s. Starting another joint run was disabled after revocation. The earlier installed native client service and the temporary ADB shell worker are separate tests. A deprecation warning from Starlette affects the test client HTTP library. Current tests pass with the pinned versions.
 
-An actual laptop invitation expired without an authenticated connection. No physical two-PC result is claimed. The desktop discarded the invitation and temporary host key. Listener, owned model process, phone worker and ADB forwarding cleanup were checked after the suite. Only the Android test app remains installed. The root cause of the absent laptop connection is unknown.
+An actual laptop invitation expired without an authenticated connection. That earlier attempt produced no physical result. The desktop discarded the invitation and temporary host key. Listener, owned model process, phone worker and ADB forwarding cleanup were checked after the suite. Only the Android test app remains installed. The root cause of the absent laptop connection is unknown.
 
 The private Windows CPU ZIP built from this commit passed verification of all 125 entries. A clean temporary extraction served all five dashboard resources, denied a request without its credential, and ran the included CPU server version check using the existing Python environment. No clean-machine install or binary redistribution claim. [Windows CI](https://github.com/waige1234/LocalAICluster/actions/runs/52462711525) independently passed the software gates.

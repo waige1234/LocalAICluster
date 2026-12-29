@@ -213,7 +213,12 @@
         const locked = s.busy || !s.connected;
         const empty = s.connected ? '暂无已注册节点' : '连接后显示节点及可用链路';
         const rows=r.benchmarks || [];
-        const name=x=>(x.host==='cuda'?'GPU':'CPU')+({local:' 单机',usb:' + 手机',laptop:' + 笔记本'}[x.link] || '');
+        const name=x=>{
+          if(x.link==='laptop' && x.mode==='remote') return '笔记本 CPU · 远程分层';
+          const base=(x.host==='cuda'?'GPU':'CPU')+({local:' 单机',usb:' + 手机',laptop:' + 笔记本'}[x.link] || '');
+          if(x.link!=='laptop' || x.host!=='cuda') return base;
+          return base+(x.mode==='joint'?' · '+(x.gpu_parts || 1)+'∶1':' · 默认分层');
+        };
         const history=section('measured','network','分层推理实测',rows.length ? [
           note('SmolLM2 135M · 每组 3 次，生成 16 个 token。按请求耗时中位数排列。'),
           div('best',[h('strong',name(rows[0])), ' 在本次样例中耗时最短，约 '+Math.round(rows[0].seconds*1000)+' ms。']),
