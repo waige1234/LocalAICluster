@@ -1,0 +1,14 @@
+# Roadmap and exit criteria
+
+|Stage|Prerequisite|Exit evidence|
+|---|---|---|
+|0 Inventory|Authorized host|Private inventory, compiler and USB checks, sanitized Git publication|
+|1 Windows RPC|Pinned source, small licensed GGUF, paired laptop|Local baseline, remote-only and joint layer/compute evidence, repeated matched measurements|
+|2 Android prototype|ARM64 NDK, authorized USB and paired Wi-Fi|Standalone and joint runs, measured links, reconnect, identity and cleanup|
+|3 Connectivity|Trusted peers|USB, LAN discovery and manual pairing, authenticated tunnel, revocation, failure tests and opt-in WAN route evidence|
+|4 Android client|Device and native builds|uni-app/UTS, AAR, user-started visible service, thermal/resource limits, tested APK|
+|5 Scheduler|Measured capacity and links|Explainable plans, compatibility, failure/reload, matched multi-host benchmarks|
+|6 Engines|Explicit backend authorization|Verified independent adapters, queued tasks, cancellation, model lifecycle and tool round trips|
+|7 Management and release|Validated engines|Vue dashboard, API, MCP, controlled code test, CI, signed and reviewed artifacts|
+
+A blocked hardware gate remains open while independent subfeatures are tested. See [status](STATUS.md).

@@ -1,0 +1,7 @@
+# LocalAICluster
+
+面向 Windows 与 Android 的实验性本地推理集群。目标是比较独立任务与 llama.cpp 分层联合推理，按实测链路选择设备。原始 RPC 仅限回环。
+
+阶段 0 已核对主机开发链和手机 USB 授权。跨设备推理待验。参见[进度](docs/STATUS.md)、[架构](docs/ARCHITECTURE.md)、[测试](docs/TESTING.md)和[英文说明](README.md)。
+
+使用 Python 3.12 执行 `python -m unittest discover -s tests -v`。接入设备前请按[环境模板](docs/ENVIRONMENT.md)检查。私有配置和实测记录保留在 `.private/`。

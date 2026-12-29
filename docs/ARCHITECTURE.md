@@ -1,0 +1,9 @@
+# Architecture
+
+Target design. See STATUS for implemented scope.
+
+- Python core owns stable node UUIDs, configuration, events and connection state. Hardware probes distinguish physical and shared memory. Windows and Android are initial targets.
+- Transport adapters own USB forwards and encrypted LAN or opt-in WAN tunnels. Pairing and revocation belong to the control plane. RPC data stays on loopback at both endpoints.
+- Only a compatible pinned llama.cpp runtime may split one GGUF. Ollama and Strata are independent inference providers. Model metadata and measured links inform the scheduler. Tasks use bounded inputs and durable SQLite state.
+- FastAPI and stdio MCP share a restricted service layer. Vue and uni-app expose explicit actions. Model outputs confer no command permissions. No external tools are executed by inference providers.
+- benchmark collects load time, first output, throughput, placement evidence and resource samples. Detailed logs remain private.
