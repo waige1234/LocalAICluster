@@ -1,0 +1,10 @@
+import Intent from "android.content.Intent"
+
+export function openWorker(): boolean {
+    const activity = UTSAndroid.getUniActivity()
+    if (activity == null) return false
+    const intent = new Intent()
+    intent.setClassName(activity, "org.localaicluster.worker.NodeActivity")
+    activity.startActivity(intent)
+    return true
+}

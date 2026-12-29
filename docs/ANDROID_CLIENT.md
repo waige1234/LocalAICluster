@@ -1,0 +1,29 @@
+# Android node client
+
+Two local build outputs share a single Kotlin activity and service. The **native test APK** is for device acceptance. The **uni-app project** launches the same activity through a UTS bridge and carries the worker AAR into a custom base build. The Vue bundle alone cannot run a native Android service.
+
+## Build offline on Windows
+
+Start with the [ARM64 build](ANDROID_USB.md) to produce the pinned static ggml CPU and RPC libraries. Supply the installed Android SDK, JDK 17, unpacked Gradle 8.7 and HBuilderX roots in your **current shell**. Gradle's Kotlin compiler and stdlib 1.9.22 are used directly, avoiding plugin downloads. The SDK needs Android platform 35, Build Tools 35.0.1, NDK 27.2.12479018 and CMake 4.1.1.
+
+```powershell
+python apps/android_client/build.py --sdk $env:ANDROID_HOME --jdk $env:JAVA_HOME --gradle $env:GRADLE_HOME
+python apps/android_client/build_uni.py --hbuilderx $env:HBUILDERX_HOME
+python -m unittest discover -s tests -p test_android_client.py -v
+```
+
+Outputs stay in `.private/android-client/`. The installer `lac-test.apk` targets ARM64 Android 10 or newer and uses a fresh 30-day test certificate. Its private key is discarded. Subsequent builds cannot update an older installation signed with another key. Never uninstall an existing installation automatically. A production signing and license review is required for distribution.
+
+`lac-worker.aar` contains the worker classes, manifest, ARM64 JNI and ggml license. A consuming app needs Kotlin stdlib and a compatible target API. The local `uni/` staging copy includes the AAR at `uni_modules/lac-worker/utssdk/app-android/libs/`. HBuilderX's bundled Vue 3 compiler creates `uni-output/` with the JS bundle, generated Kotlin bridge and AAR. DCloud requires a [custom base for manifest and dependency changes](https://uniapp.dcloud.net.cn/plugin/uts-plugin.html) and documents [Android native library packaging](https://doc.dcloud.net.cn/uni-app-x/plugin/uts-for-android.html). No cloud packaging or upload occurs. No DCloud account identity is embedded. The standalone test APK avoids a dependency on a provisioned custom base for service debugging.
+
+## Runtime boundaries
+
+On a trusted device, connect USB power and authorize the workstation for debugging. Open the activity, select 1–4 CPU threads and a 256–1024 MiB soft process memory budget. Grant notification permission if prompted, then tap Start again. The app requires visible notifications. Use Stop in the activity or notification. The service is private, does not restart automatically and runs in its own process so stopping it can end the blocking RPC server without exiting the UI. Android 14+ uses the [specialUse foreground service declaration](https://developer.android.com/develop/background-work/services/fgs/service-types#special-use), subject to separate review before store distribution.
+
+The worker listens on loopback port 50052 for one trusted USB test. Use an explicitly selected ADB transport and a scalar layer split with a single RPC worker. The JNI worker sets the upstream flag that disables client collectives. The worker's own linked networking calls additionally reject outbound connections and any bind other than IPv4 loopback port 50052. Local applications can access the raw socket. Do not use an untrusted phone. The worker is designed to stop after 90 seconds, loss of charging power, notification access, moderate thermal status, low available memory or the soft budget being reached. One-second PSS sampling can miss transient peaks. Charging does not establish USB data connectivity. The UI reports foreground notification state, not an authenticated client connection.
+
+## Verification
+
+Local build checks passed for the JNI export, ELF ARM64 ABI, AAR classes, DEX service, ZIP integrity, APK v3 signature and zipalign. Installed HBuilderX compiler 4.36 built the Vue 3 bundle and UTS Kotlin output with the same AAR bytes. It emitted a stale Browserslist data warning. No update was installed.
+
+Build verification covers neither the installed service nor custom base acceptance. See [current status](STATUS.md) for separate device checks. On a dedicated test device verify permission denial, the visible notification, USB RPC inference, timer and stop action, thermal/memory responses and process cleanup. Retain private evidence. Remaining work includes explicit peer registration and revocation, connection loss detection independent of charging, signed control heartbeat, Wi-Fi/WAN transport selection, thermal throttling, service logs and release signing.

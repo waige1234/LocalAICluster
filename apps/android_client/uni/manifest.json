@@ -1,0 +1,18 @@
+{
+  "name": "LocalAICluster",
+  "appid": "",
+  "description": "User-started Android ARM64 USB inference node",
+  "versionName": "0.1.0",
+  "versionCode": 1,
+  "vueVersion": "3",
+  "app-plus": {
+    "usingComponents": true,
+    "distribute": {
+      "android": {
+        "minSdkVersion": 29,
+        "targetSdkVersion": 35,
+        "abiFilters": ["arm64-v8a"]
+      }
+    }
+  }
+}

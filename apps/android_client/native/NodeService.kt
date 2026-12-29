@@ -1,0 +1,109 @@
+package org.localaicluster.worker
+
+import android.app.*
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.ServiceInfo
+import android.os.*
+import android.os.Process
+
+internal const val CHANNEL = "lac_usb_worker"
+internal const val NOTIFICATION = 7052
+internal const val STOP = "org.localaicluster.worker.STOP"
+internal const val THREADS = "threads"
+internal const val BUDGET = "softBudgetMiB"
+
+internal class Resources(context: Context) {
+    private val memory = ActivityManager.MemoryInfo().also {
+        context.getSystemService(ActivityManager::class.java).getMemoryInfo(it)
+    }
+    val free = memory.availMem / 1048576
+    val thermal = context.getSystemService(PowerManager::class.java).currentThermalStatus
+    val blocked = memory.lowMemory || free < 1024 || thermal >= PowerManager.THERMAL_STATUS_MODERATE
+}
+
+internal fun canNotify(context: Context): Boolean {
+    val manager = context.getSystemService(NotificationManager::class.java)
+    manager.createNotificationChannel(NotificationChannel(
+        CHANNEL, "USB CPU worker", NotificationManager.IMPORTANCE_LOW))
+    val channel = manager.getNotificationChannel(CHANNEL)
+    return manager.areNotificationsEnabled() && channel != null &&
+        channel.importance >= NotificationManager.IMPORTANCE_LOW
+}
+
+internal fun powered(context: Context): Boolean {
+    // Charging alone does not establish ADB connectivity.
+    val info = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+    return (info?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
+}
+
+class NodeService : Service() {
+    private external fun runCpu(threads: Int)
+    private val main = Handler(Looper.getMainLooper())
+    private var started = false
+
+    override fun onBind(intent: Intent?) = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent == null || intent.action == STOP) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        if (started) return START_NOT_STICKY
+        val threads = intent.getIntExtra(THREADS, 0)
+        val budget = intent.getIntExtra(BUDGET, 0)
+        if (threads !in 1..4 || budget !in 256..1024 || !canNotify(this) ||
+            Resources(this).blocked || !powered(this)) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        started = true
+        val stop = PendingIntent.getService(this, 0,
+            Intent(this, NodeService::class.java).setAction(STOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val notification = Notification.Builder(this, CHANNEL)
+            .setSmallIcon(android.R.drawable.stat_sys_upload)
+            .setContentTitle("LocalAICluster · USB")
+            .setContentText("CPU × $threads · $budget MiB · 最多运行 90 秒")
+            .setOngoing(true)
+            .addAction(Notification.Action.Builder(null, "停止", stop).build())
+            .build()
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(NOTIFICATION, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } else {
+            startForeground(NOTIFICATION, notification)
+        }
+        main.postDelayed({ stopSelf() }, 90000)
+        main.post(object : Runnable {
+            override fun run() {
+                val pssMiB = Debug.getPss() / 1024
+                if (Resources(this@NodeService).blocked || pssMiB >= budget ||
+                    !canNotify(this@NodeService) || !powered(this@NodeService)) {
+                    stopSelf()
+                } else {
+                    main.postDelayed(this, 1000)
+                }
+            }
+        })
+        Thread({
+            try {
+                System.loadLibrary("lac_worker")
+                runCpu(threads)
+            } finally {
+                main.post { stopSelf() }
+            }
+        }, "lac-usb-cpu").start()
+        return START_NOT_STICKY
+    }
+
+    override fun onDestroy() {
+        main.removeCallbacksAndMessages(null)
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        super.onDestroy()
+        // RPC has no shutdown entry point. Never terminate the UI process.
+        if (started && Application.getProcessName() == "$packageName:lac_worker") {
+            Process.killProcess(Process.myPid())
+        }
+    }
+}

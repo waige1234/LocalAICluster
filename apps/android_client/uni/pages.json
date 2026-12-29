@@ -1,0 +1,10 @@
+{
+  "pages": [
+    {"path": "pages/home/index", "style": {"navigationBarTitleText": "LocalAICluster"}}
+  ],
+  "globalStyle": {
+    "navigationBarBackgroundColor": "#f2f7f6",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#f2f7f6"
+  }
+}

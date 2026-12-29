@@ -1,0 +1,9 @@
+{
+  "id": "lac-worker",
+  "displayName": "LocalAICluster USB worker",
+  "version": "0.1.0",
+  "description": "Launch the native node controls from an Android custom base.",
+  "engines": {"HBuilderX": "^4.36.0"},
+  "dcloudext": {"type": "uts"},
+  "uni_modules": {"dependencies": [], "encrypt": []}
+}

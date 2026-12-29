@@ -13,3 +13,5 @@ The Windows launcher sanitizes engine environment overrides, restricts fan-out t
 USB transport owns a single approved ADB mapping. A monitored phone shell worker enforces duration, thermal and memory preconditions. Only the host reads the GGUF during split runs.
 
 The transport layer pairs one UUID with multiple expiring links. Forwarding requires a trusted operator route. Reverse invitation grants one temporary forward only and refuses command sessions. WAN independent services need explicit activation.
+
+An ARM64 Kotlin service runs the JNI worker in a dedicated foreground process with a visible notification, resource checks and deadline. The UTS bridge and native test wrapper share the same AAR implementation.

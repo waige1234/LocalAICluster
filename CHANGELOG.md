@@ -6,3 +6,4 @@
 - Stage 1 · Pinned Windows CPU build, authenticated sample server and real loopback layer split.
 - Stages 1–2 · CUDA and USB · [Android USB](docs/ANDROID_USB.md) now supports ARM64 smoke tests. CUDA and phone CPU layer placement verified on one device. Local GPU won the small prompt test.
 - Stage 3 · Trusted network paths · [Network tools](docs/NETWORK.md) add paired SSH forwarding, a private Windows CPU worker invitation and bounded TCP measurement. WAN RPC is disabled.
+- Stage 4 · Android builds · [Build the Android test APK and uni-app bundle](docs/ANDROID_CLIENT.md). A custom base still needs testing.

@@ -36,3 +36,7 @@ Same sample, 3 runs per configuration. GPU and USB default reported model buffer
 ### Stage 3 · Trusted network paths
 
 Run test_network.py and test_reverse.py via unittest discovery. Nine network checks and four invitation checks passed on Windows including an opt-in real Windows worker handshake. The launcher initially inherited an unsafe ACL. It now creates a new user-only temporary identity file. The opt-in case requires LAC_WINDOWS_LOOPBACK=1, an unused forwarding port and the private worker build. Keep it off during physical sessions.
+
+### Stage 4 · Android builds
+
+Four client checks passed. HBuilderX 4.36 produced a Vue and UTS bundle with the matching AAR. The native APK passed v3 verification and alignment checks. The first install attempt was rejected by Android. No permission was bypassed.
