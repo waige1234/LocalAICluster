@@ -17,7 +17,7 @@ internal const val DESKTOP = "desktop"
 internal const val LAN = "lan"
 internal const val WAN = "overlay"
 internal const val JOINT = "joint"
-private const val KEY = "cluster-v1"
+private const val KEY = "cluster-ec-v2"
 private const val HASH = "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d"
 private fun ByteArray.hex() = joinToString("") { "%02x".format(it) }
 private fun X509Certificate.pin() = MessageDigest.getInstance("SHA-256").digest(encoded).hex()
@@ -26,10 +26,12 @@ internal class Credentials {
     private val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
     init {
         if (!store.containsAlias(KEY)) {
-            val gen = KeyPairGenerator.getInstance("RSA", "AndroidKeyStore")
+            val gen = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, "AndroidKeyStore")
             gen.initialize(KeyGenParameterSpec.Builder(KEY, KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY)
-                .setKeySize(2048).setDigests("SHA-256", "SHA-384", "SHA-512")
-                .setSignaturePaddings("PKCS1", "PSS")
+                .setAlgorithmParameterSpec(java.security.spec.ECGenParameterSpec("secp256r1"))
+                // Conscrypt passes the prehashed TLS transcript to the Keystore ECDSA signer.
+                .setDigests(KeyProperties.DIGEST_NONE, KeyProperties.DIGEST_SHA256,
+                    KeyProperties.DIGEST_SHA384, KeyProperties.DIGEST_SHA512)
                 .setCertificateNotBefore(Date(System.currentTimeMillis() - 86400000L))
                 .setCertificateNotAfter(Date(System.currentTimeMillis() + 5L * 365 * 86400000))
                 .build())
@@ -43,8 +45,10 @@ internal class Credentials {
         val keys = object : X509ExtendedKeyManager() {
             override fun getClientAliases(t: String?, i: Array<out Principal>?) = null
             override fun getServerAliases(t: String?, i: Array<out Principal>?) =
-                if (t == "RSA") arrayOf(KEY) else null
+                if (t == "EC" || t == "EC_EC") arrayOf(KEY) else null
             override fun chooseServerAlias(t: String?, i: Array<out Principal>?, s: Socket?) =
+                getServerAliases(t, i)?.firstOrNull()
+            override fun chooseEngineServerAlias(t: String?, i: Array<out Principal>?, e: SSLEngine?) =
                 getServerAliases(t, i)?.firstOrNull()
             override fun chooseClientAlias(t: Array<out String>?, i: Array<out Principal>?, s: Socket?) = null
             override fun getCertificateChain(alias: String?) = arrayOf(cert)

@@ -2,7 +2,8 @@
 
 ## Unreleased
 
-- Added dashboard-based route selection, reconnection and whole-job retries. Added paired Android networking, optional Tailscale endpoints, bounded independent CPU generation and measured joint execution. Verified host LAN recovery, Android decoder hardware and local Windows providers. Physical private-overlay and upgraded mobile service tests remain open.
+- Fixed Android TLS signing on a physical handset with a new Keystore EC identity. Verified the development-signed in-place update, USB and Wi-Fi connections, independent CPU generation and automatic three-device placement. The APK signer and Windows computer pair were retained.
+- Added dashboard-based route selection, reconnection and whole-job retries. Added paired Android networking, optional Tailscale endpoints, bounded independent CPU generation and measured joint execution. Verified host LAN recovery, Android decoder hardware and local Windows providers. Physical private-overlay tests remain open.
 - Removed the unnecessary offline hostname lookup in the legacy SSH listener.
 
 - Verified three-device inference with per-route graph and byte counters, bounded liveness probes, short-run diagnostics and dashboard history. Added user-controlled Android continuous standby alongside the timed test, conservative CPU fallback and a reusable Windows user-protected development signer.

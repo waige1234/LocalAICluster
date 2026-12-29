@@ -8,7 +8,7 @@ Run a small GGUF locally or put part of the same model on a trusted Android CPU.
 
 ## Network scheduling preview
 
-Launch `LocalAICluster.cmd` on the prepared Windows host and open **多机调度**. [Pair and configure the workers](docs/MESH.md) before sending the pinned sample. The host measures approved USB and on-link LAN routes and can use an explicitly enabled Tailscale network. An independent job executes on one remote CPU. Joint mode checks actual graph work on every selected peer. A lost connection triggers bounded whole-request retries. [See the acceptance matrix](docs/TESTING.md) for physical results and outstanding phone and WAN checks.
+Launch `LocalAICluster.cmd` on the prepared Windows host and open **多机调度**. [Pair and configure the workers](docs/MESH.md) before sending the pinned sample. The host measures approved USB and on-link LAN routes and can use an explicitly enabled Tailscale network. An independent job executes on one remote CPU. Joint mode checks actual graph work on every selected peer. A lost connection triggers bounded whole-request retries. [See the acceptance matrix](docs/TESTING.md) for physical Windows and Android results and outstanding WAN checks. Use APK version code 5 or newer for the tested phone TLS configuration.
 
 ## Three-device inference
 

@@ -1,6 +1,6 @@
 # Roadmap and exit criteria
 
-The [network preview](MESH.md) integrates paired Windows and Android providers, live link probes, one-node CPU jobs and explicitly selected joint jobs. Host LAN interruption recovery passed. Complete physical new-provider tests and WAN acceptance before closing stages 3–5. Longer-term work includes discovery, measured per-model performance policies, multi-task queues and further runtime backends.
+The [network preview](MESH.md) integrates paired Windows and Android providers, live link probes, one-node CPU jobs and explicitly selected joint jobs. Host LAN interruption recovery, updated laptop jobs, USB and Wi-Fi joint and independent phone jobs and a forced USB stream failure with Wi-Fi recovery passed on physical devices. Complete WAN and sustained-load acceptance before closing stages 3–5. Longer-term work includes discovery, measured per-model performance policies, multi-task queues and further runtime backends.
 
 Three-device smoke acceptance passed with one CUDA and two distinct RPC devices, per-link graph and weight evidence and correct matched requests. Next measure sustained reliability and validate interruption and cleanup. See [the six configurations](TESTING.md).
 

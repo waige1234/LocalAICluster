@@ -4,7 +4,7 @@ Two local build outputs share a single Kotlin activity and service. The **native
 
 ## Network preview
 
-See [phone enrollment and usage](MESH.md). The v4 build adds a Kotlin mutual TLS service, an Android Keystore identity and a shared native CPU decoder. The APK uses the existing standby application ID and development signer. Network service requires explicit local approval. Only the native test APK is targeted by USB enrollment. Validate the custom uni-app base separately.
+See [phone enrollment and usage](MESH.md). The network build adds a Kotlin mutual TLS service, an Android Keystore identity and a shared native CPU decoder. The first network build (version code 4) failed during TLS on a physical device with an Android Keystore padding error. Version code 5 uses a new EC signing identity and authorizes signing the prehashed TLS transcript as described in the [Android KeyGenParameterSpec reference](https://developer.android.com/reference/android/security/keystore/KeyGenParameterSpec.Builder#setDigests(java.lang.String...)). Recheck the new mobile code before replacing an existing v4 controller pin. The APK uses the existing standby application ID and development signer. Network service requires explicit local approval. Only the native test APK is targeted by USB enrollment. Validate the custom uni-app base separately.
 
 ## Build offline on Windows
 
