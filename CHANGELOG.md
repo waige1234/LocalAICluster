@@ -4,3 +4,4 @@
 
 - Stage 0 · Verified the desktop build chain and authorized USB shell. Added a private inventory procedure, public template and publication checks.
 - Stage 1 · Pinned Windows CPU build, authenticated sample server and real loopback layer split.
+- Stages 1–2 · CUDA and USB · [Android USB](docs/ANDROID_USB.md) now supports ARM64 smoke tests. CUDA and phone CPU layer placement verified on one device. Local GPU won the small prompt test.

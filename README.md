@@ -7,3 +7,5 @@ Experimental Windows and Android inference cluster. The goal is to compare indep
 Start with Python 3.12 and run `python -m unittest discover -s tests -v`. Use the [environment checklist](docs/ENVIRONMENT.md) before provisioning a node. Keep runtime data under `.private/`.
 
 [Windows builds and benchmarks](docs/WINDOWS.md) now cover CPU and loopback RPC. Follow the dependency installation step before running the full test suite.
+
+[Android USB](docs/ANDROID_USB.md) now supports ARM64 smoke tests. CUDA and phone CPU layer placement verified on one device. Local GPU won the small prompt test.

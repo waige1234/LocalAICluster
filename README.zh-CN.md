@@ -7,3 +7,5 @@
 使用 Python 3.12 执行 `python -m unittest discover -s tests -v`。接入设备前请按[环境模板](docs/ENVIRONMENT.md)检查。私有配置和实测记录保留在 `.private/`。
 
 [Windows 构建与基准](docs/WINDOWS.md)已覆盖 CPU 与回环 RPC。运行完整测试前请先按该文档在虚拟环境安装依赖。
+
+[手机 USB 实测](docs/ANDROID_USB.md)已验证 ARM64 独立推理、主机 CUDA 和手机 CPU 分层计算。短提示样例中单卡最快。

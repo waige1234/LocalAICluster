@@ -11,3 +11,7 @@ Stage 1 in progress. Verify pinned builds and local baseline first. Laptop SSH i
 ## Stage 1 · Windows CPU path verified
 
 The [build guide](WINDOWS.md) covers both targets. Local, remote-only over loopback, default and manual split ran with a licensed test GGUF. The default CPU host placed all 31 reported layers on the RPC worker. The manual split placed 16 on the host and 15 on the worker. The CUDA build and actual laptop check remain open. On this non-NTFS workspace scope Git ownership trust to this single checked directory in the running process only.
+
+## Stages 1–2 · CUDA and USB
+
+Local CUDA, loopback and actual phone CPU participation passed. One phone only. Physical laptop, Wi-Fi, disconnect and recovery, sustained runs and mobile accelerators remain open.

@@ -14,3 +14,5 @@
 A blocked hardware gate remains open while independent subfeatures are tested. See [status](STATUS.md).
 
 Stage 1 CPU baseline and loopback verified. Keep physical laptop and GPU gates separate.
+
+Stages 1–2 · CUDA and USB · Local CUDA, loopback and actual phone CPU participation passed. One phone only. Physical laptop, Wi-Fi, disconnect and recovery, sustained runs and mobile accelerators remain open.

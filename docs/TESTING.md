@@ -16,3 +16,19 @@ The first Windows build hit MSVC C1001 in the PEG overload. The fetch helper exp
 |Loopback split|0.59|124|41.0|30.2|0.62|
 
 The three remote configurations produced graph work events. All four modes produced matching first completion digests. The worker and host were on the same computer.
+
+### Stages 1–2 · CUDA and USB
+
+The 376-step CUDA build completed. Device enumeration reported one CUDA device. Use the [Windows procedure](WINDOWS.md) then run `python -m benchmark.run local`, repeat with `loopback` and `usb` in the activated environment. Also tested USB with `--cpu`. Eight offline USB checks and the [device probe](ANDROID_USB.md) passed.
+
+|Host and peer|Host / RPC assigned layers|Readiness s|Median first output ms|Prefill tok/s|Decode tok/s|Request s|
+|---|---:|---:|---:|---:|---:|---:|
+|GPU only|31 / 0|1.16|6|1246.6|737.8|0.03|
+|GPU + loopback default|20 / 11|1.17|42|128.7|87.7|0.22|
+|GPU + loopback manual|16 / 15|1.22|54|98.5|75.2|0.25|
+|GPU host, USB remote only|0 / 31|4.09|176|44.6|23.9|0.80|
+|GPU + USB default|18 / 13|3.02|100|79.6|33.6|0.55|
+|GPU + USB manual|16 / 15|3.05|122|72.1|31.5|0.58|
+|CPU + USB manual|16 / 15|2.38|189|41.7|23.0|0.84|
+
+Same sample, 3 runs per configuration. GPU and USB default reported model buffers of 42.56 and 56.35 MiB, with 49 remote graph events including setup. Phone high-water RSS 88228 KiB, thermal status 0. The answer check passed across placements. Generated continuations differed by backend. These short prompts are unsuitable for general speed forecasts. Layer count includes output placement. Remote-only refers to offloaded layers, with host orchestration and mapped input retained.
